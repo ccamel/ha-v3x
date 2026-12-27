@@ -42,6 +42,7 @@ ignore = [
     "D203",   # Incompatible docstring conventions.
     "D212",   # Preserve Home Assistant's multi-line docstring convention.
     "COM812", # Handled by the formatter.
+    "CPY001", # Copyright notices are maintained in LICENSE.
     "ISC001", # Handled by the formatter.
 ]
 

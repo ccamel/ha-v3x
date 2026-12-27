@@ -103,4 +103,3 @@ explaining their consequences and required migration steps.
 - Modify this file only when explicitly requested.
 - Push, publish or rewrite existing history only when explicitly
   requested.
-
