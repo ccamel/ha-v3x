@@ -13,6 +13,7 @@ from homeassistant.components.sensor import DATA_COMPONENT
 from homeassistant.const import CONF_API_KEY, CONF_URL, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.icon import async_get_icons
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 import custom_components
@@ -36,6 +37,11 @@ TRANSFER_FIELDS = {
     "downloaded": "downloaded",
     "downloaded_real": "downloadedReal",
     "buffer": "buffer",
+}
+ACTIVITY_FIELDS = {
+    "seeding": "seeding",
+    "leeching": "leeching",
+    "seed_time": "seedTimeSeconds",
 }
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
@@ -171,6 +177,56 @@ async def test_transfer_sensors(
 
 
 @pytest.mark.parametrize(
+    ("language", "names"),
+    [
+        ("en", ("Seeding", "Leeching", "Seed time")),
+        ("fr", ("Partages actifs", "Téléchargements actifs", "Temps de partage")),
+    ],
+)
+async def test_sharing_activity_sensors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    language: str,
+    names: tuple[str, ...],
+) -> None:
+    """Activity sensors share the account device and retain exact native values."""
+    hass.config.language = language
+    payload = {**PROFILE, "leeching": 0, "seedTimeSeconds": 2**53 + 1}
+    aioclient_mock.get(PROFILE_URL, json=payload)
+    await create_account(hass)
+    registry = er.async_get(hass)
+    ratio = registry.async_get(sensor_id(hass, "account-1"))
+    assert ratio is not None  # noqa: S101
+    assert ratio.device_id is not None  # noqa: S101
+    icons = await async_get_icons(hass, "entity", {DOMAIN})
+    for (key, field), name in zip(ACTIVITY_FIELDS.items(), names, strict=True):
+        entity_id = sensor_id(hass, "account-1", key)
+        entity = registry.async_get(entity_id)
+        assert entity is not None  # noqa: S101
+        assert entity.device_id == ratio.device_id  # noqa: S101
+        assert entity.original_name == name  # noqa: S101
+        icon = icons[DOMAIN]["sensor"][entity.translation_key]["default"]
+        assert icon.startswith("mdi:")  # noqa: S101
+        sensor = hass.data[DATA_COMPONENT].get_entity(entity_id)
+        assert sensor is not None  # noqa: S101
+        assert type(sensor.native_value) is int  # noqa: S101
+        assert sensor.native_value == payload[field]  # noqa: S101
+        state = hass.states.get(entity_id)
+        assert state is not None  # noqa: S101
+        if key == "seed_time":
+            precision = 2
+            assert sensor.native_unit_of_measurement == "s"  # noqa: S101
+            assert sensor.suggested_display_precision == precision  # noqa: S101
+            assert state.attributes["device_class"] == "duration"  # noqa: S101
+            assert state.attributes["unit_of_measurement"] == "d"  # noqa: S101
+            assert state.attributes["state_class"] == "total"  # noqa: S101
+        else:
+            assert state.state == str(payload[field])  # noqa: S101
+            assert sensor.suggested_display_precision == 0  # noqa: S101
+            assert state.attributes["state_class"] == "measurement"  # noqa: S101
+
+
+@pytest.mark.parametrize(
     ("response", "expected"),
     [
         ({"status": 401}, "invalid_auth"),
@@ -217,6 +273,7 @@ async def test_duplicate_across_urls_and_multiple_accounts(
             "username": "bob",
             "ratio": 3,
             **dict.fromkeys(TRANSFER_FIELDS.values(), 0),
+            **dict.fromkeys(ACTIVITY_FIELDS.values(), 0),
         },
     )
     second = await create_account(hass, third_url, "bob-secret")
@@ -225,7 +282,7 @@ async def test_duplicate_across_urls_and_multiple_accounts(
     assert len(hass.config_entries.async_entries(DOMAIN)) == expected_accounts  # noqa: S101
     assert hass.states.get(sensor_id(hass, "account-1")).state == "1.25"  # type: ignore[union-attr]  # noqa: S101
     assert hass.states.get(sensor_id(hass, "account-2")).state == "3.0"  # type: ignore[union-attr]  # noqa: S101
-    for key in TRANSFER_FIELDS:
+    for key in (*TRANSFER_FIELDS, *ACTIVITY_FIELDS):
         alice = hass.states.get(sensor_id(hass, "account-1", key))
         bob = hass.states.get(sensor_id(hass, "account-2", key))
         assert alice is not None  # noqa: S101
@@ -332,6 +389,9 @@ async def test_periodic_refresh(
         "downloaded": 30 * 2**30,
         "downloadedReal": 40 * 2**30,
         "buffer": -2 * 2**30,
+        "seeding": 0,
+        "leeching": 5,
+        "seedTimeSeconds": 12_345_679,
     }
     aioclient_mock.get(PROFILE_URL, json=updated)
     now = datetime.now(UTC)
@@ -347,6 +407,14 @@ async def test_periodic_refresh(
         state = hass.states.get(sensor_id(hass, "account-1", key))
         assert state is not None  # noqa: S101
         assert float(state.state) == updated[field] / 2**30  # noqa: S101
+    for key, field in ACTIVITY_FIELDS.items():
+        state = hass.states.get(sensor_id(hass, "account-1", key))
+        assert state is not None  # noqa: S101
+        if key == "seed_time":
+            days = updated[field] / 86_400
+            assert float(state.state) == pytest.approx(days, rel=0, abs=1e-8)  # noqa: S101
+        else:
+            assert state.state == str(updated[field])  # noqa: S101
 
 
 async def test_rate_limit_schedules_retry_and_preserves_poll_interval(

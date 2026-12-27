@@ -36,6 +36,15 @@
       },
       "buffer": {
         "name": "Buffer"
+      },
+      "seeding": {
+        "name": "Seeding"
+      },
+      "leeching": {
+        "name": "Leeching"
+      },
+      "seed_time": {
+        "name": "Seed time"
       }
     }
   },

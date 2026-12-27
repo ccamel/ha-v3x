@@ -98,6 +98,13 @@ async def test_missing_profile_field(
         ({**PROFILE, "downloadedReal": "2"}, "downloadedReal"),
         ({**PROFILE, "buffer": None}, "buffer"),
         ({**PROFILE, "buffer": -1.5}, "buffer"),
+        ({**PROFILE, "seeding": -1}, "seeding"),
+        ({**PROFILE, "leeching": -1}, "leeching"),
+        ({**PROFILE, "seedTimeSeconds": -1}, "seedTimeSeconds"),
+        ({**PROFILE, "seeding": True}, "seeding"),
+        ({**PROFILE, "leeching": "2"}, "leeching"),
+        ({**PROFILE, "seedTimeSeconds": 1.0}, "seedTimeSeconds"),
+        ({**PROFILE, "seedTimeSeconds": None}, "seedTimeSeconds"),
     ],
 )
 async def test_invalid_profiles_identify_field(

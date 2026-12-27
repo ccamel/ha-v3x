@@ -25,6 +25,9 @@ class Profile(BaseModel):
     downloaded: NonNegativeInt
     downloaded_real: NonNegativeInt = Field(alias="downloadedReal")
     buffer: int
+    seeding: NonNegativeInt
+    leeching: NonNegativeInt
+    seed_time_seconds: NonNegativeInt = Field(alias="seedTimeSeconds")
 
 
 class V3xError(Exception):

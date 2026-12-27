@@ -36,6 +36,15 @@
       },
       "buffer": {
         "name": "Marge de téléchargement"
+      },
+      "seeding": {
+        "name": "Partages actifs"
+      },
+      "leeching": {
+        "name": "Téléchargements actifs"
+      },
+      "seed_time": {
+        "name": "Temps de partage"
       }
     }
   },

@@ -8,4 +8,7 @@ PROFILE = {
     "downloaded": 34_359_738_368,
     "downloadedReal": 51_539_607_552,
     "buffer": 8_589_934_592,
+    "seeding": 8,
+    "leeching": 1,
+    "seedTimeSeconds": 864_000,
 }

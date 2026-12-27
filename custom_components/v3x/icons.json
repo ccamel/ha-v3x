@@ -1,0 +1,15 @@
+{
+  "entity": {
+    "sensor": {
+      "seeding": {
+        "default": "mdi:upload-network"
+      },
+      "leeching": {
+        "default": "mdi:download-network"
+      },
+      "seed_time": {
+        "default": "mdi:timer-outline"
+      }
+    }
+  }
+}

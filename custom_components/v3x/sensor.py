@@ -9,7 +9,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfInformation
+from homeassistant.const import UnitOfInformation, UnitOfTime
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -64,6 +64,30 @@ _SENSORS = (
     _transfer_description("downloaded_real", lambda profile: profile.downloaded_real),
     _transfer_description(
         "buffer", lambda profile: profile.buffer, SensorStateClass.MEASUREMENT
+    ),
+    V3xSensorDescription(
+        key="seeding",
+        translation_key="seeding",
+        value_fn=lambda profile: profile.seeding,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+    ),
+    V3xSensorDescription(
+        key="leeching",
+        translation_key="leeching",
+        value_fn=lambda profile: profile.leeching,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+    ),
+    V3xSensorDescription(
+        key="seed_time",
+        translation_key="seed_time",
+        value_fn=lambda profile: profile.seed_time_seconds,
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.DAYS,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.TOTAL,
     ),
 )
 
