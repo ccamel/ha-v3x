@@ -30,6 +30,7 @@
               editorconfig-checker
               markdownlint-cli2
               yamllint
+              prettier
               nixfmt
               statix
               deadnix

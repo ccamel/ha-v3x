@@ -14,7 +14,7 @@ lint: lint-editorconfig lint-markdown lint-yaml lint-nix lint-actions lint-pytho
 
 # Apply all supported formatters.
 [group('Quality')]
-format: format-python format-nix
+format: format-python format-nix format-markdown format-yaml
 
 # Run the Python test suite.
 [group('Quality')]
@@ -62,11 +62,12 @@ lint-python:
 check-types:
     uv run --locked mypy custom_components
 
-# Check Python and Nix formatting without modifying files.
+# Check formatting without modifying files.
 [group('Checks')]
 check-format:
     uv run --locked ruff format --check .
     git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.nix' | xargs -0 nixfmt --check
+    git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.md' '*.yaml' '*.yml' | while IFS= read -r -d '' file; do if [[ -f "$file" ]]; then printf '%s\0' "$file"; fi; done | xargs -0 prettier --check --
 
 # Validate flake outputs without building them.
 [group('Checks')]
@@ -97,3 +98,13 @@ format-python:
 [group('Formatters')]
 format-nix:
     git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.nix' | xargs -0 nixfmt
+
+# Format repository Markdown files.
+[group('Formatters')]
+format-markdown:
+    git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.md' | while IFS= read -r -d '' file; do if [[ -f "$file" ]]; then printf '%s\0' "$file"; fi; done | xargs -0 prettier --write --
+
+# Format repository YAML files.
+[group('Formatters')]
+format-yaml:
+    git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.yaml' '*.yml' | while IFS= read -r -d '' file; do if [[ -f "$file" ]]; then printf '%s\0' "$file"; fi; done | xargs -0 prettier --write --
