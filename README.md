@@ -28,7 +28,7 @@ Open the repository in the Home Assistant Marketplace and select
 After installation, go to **Settings** > **Devices & services** and select
 **Add integration** to add V3X. Enter your API base URL and API key; the
 integration validates them against your account profile. Each account
-appears as one device with twelve sensors that refresh together:
+appears as one device with sixteen sensors that refresh together:
 
 - **Sharing ratio** shows your current ratio.
 - **Uploads counted toward ratio** and **Downloads counted toward ratio**
@@ -45,6 +45,11 @@ appears as one device with twelve sensors that refresh together:
 - **Level**, **Experience** (XP), **Next level experience** (XP) and
   **Prestige** show the values reported by V3X, including decreases.
   At maximum level, only **Next level experience** shows **Unknown**.
+- **Bonus points** shows your current balance. **Bonus points per hour**
+  shows how many points you earn from seeding each hour. Home Assistant
+  displays two decimal places by default but records the full rate.
+- **Freeleech tokens** and **Remaining invites** show how many tokens
+  and invitations you have available.
 
 The polling interval defaults to 15 minutes and can be changed in the
 integration options for each account. Server rate limits may delay

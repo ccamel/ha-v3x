@@ -69,6 +69,20 @@ async def test_profile_byte_counts(
     assert profile.buffer == -1  # noqa: S101
 
 
+@pytest.mark.parametrize("rate", [0, 2**53 + 1, 3.75625])
+async def test_profile_rewards(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, rate: float
+) -> None:
+    """Keep integer balances and hourly rates independent of display precision."""
+    payload = {**PROFILE, "bonusPoints": 2**53 + 1, "pointsPerHour": rate}
+    aioclient_mock.get(PROFILE_URL, json=payload)
+    profile = await client(hass).async_get_profile()
+    assert profile.bonus_points == payload["bonusPoints"]  # noqa: S101
+    assert profile.points_per_hour == rate  # noqa: S101
+    assert profile.freeleech_tokens == payload["freeleechTokens"]  # noqa: S101
+    assert profile.invites_left == payload["invitesLeft"]  # noqa: S101
+
+
 @pytest.mark.parametrize("field", PROFILE)
 async def test_missing_profile_field(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, field: str
@@ -113,6 +127,17 @@ async def test_missing_profile_field(
         ({**PROFILE, "xp": "2"}, "xp"),
         ({**PROFILE, "nextLevelXp": 1.0}, "nextLevelXp"),
         ({**PROFILE, "prestige": None}, "prestige"),
+        ({**PROFILE, "bonusPoints": -1}, "bonusPoints"),
+        ({**PROFILE, "bonusPoints": 1.5}, "bonusPoints"),
+        ({**PROFILE, "pointsPerHour": -0.01}, "pointsPerHour"),
+        ({**PROFILE, "pointsPerHour": -1}, "pointsPerHour"),
+        ({**PROFILE, "pointsPerHour": True}, "pointsPerHour"),
+        ({**PROFILE, "pointsPerHour": "3.75"}, "pointsPerHour"),
+        ({**PROFILE, "pointsPerHour": None}, "pointsPerHour"),
+        ({**PROFILE, "freeleechTokens": -1}, "freeleechTokens"),
+        ({**PROFILE, "freeleechTokens": True}, "freeleechTokens"),
+        ({**PROFILE, "invitesLeft": -1}, "invitesLeft"),
+        ({**PROFILE, "invitesLeft": "2"}, "invitesLeft"),
     ],
 )
 async def test_invalid_profiles_identify_field(
@@ -127,9 +152,10 @@ async def test_invalid_profiles_identify_field(
         await client(hass).async_get_profile()
 
 
-@pytest.mark.parametrize("ratio", [float("nan"), float("inf"), float("-inf")])
-async def test_nonfinite_profile_ratio(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, ratio: float
+@pytest.mark.parametrize("field", ["ratio", "pointsPerHour"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+async def test_nonfinite_profile_number(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, field: str, value: float
 ) -> None:
     """Non-finite decoded JSON numbers are rejected rather than converted to null."""
     aioclient_mock.get(PROFILE_URL, json=PROFILE)
@@ -137,9 +163,9 @@ async def test_nonfinite_profile_ratio(
         patch.object(
             AiohttpClientMockResponse,
             "json",
-            new=AsyncMock(return_value={**PROFILE, "ratio": ratio}),
+            new=AsyncMock(return_value={**PROFILE, field: value}),
         ),
-        pytest.raises(V3xResponseError, match="ratio"),
+        pytest.raises(V3xResponseError, match=field),
     ):
         await client(hass).async_get_profile()
 

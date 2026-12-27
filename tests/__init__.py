@@ -15,4 +15,8 @@ PROFILE = {
     "xp": 2_500,
     "nextLevelXp": 5_000,
     "prestige": 2,
+    "bonusPoints": 1_250,
+    "pointsPerHour": 3.75,
+    "freeleechTokens": 4,
+    "invitesLeft": 2,
 }

@@ -7,7 +7,14 @@ from http import HTTPStatus
 from typing import Annotated
 
 import aiohttp
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    NonNegativeInt,
+    ValidationError,
+)
 
 _EPOCH_RESET_THRESHOLD = 1_000_000_000
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
@@ -32,6 +39,10 @@ class Profile(BaseModel):
     xp: NonNegativeInt
     next_level_xp: NonNegativeInt | None = Field(alias="nextLevelXp")
     prestige: NonNegativeInt
+    bonus_points: NonNegativeInt = Field(alias="bonusPoints")
+    points_per_hour: int | FiniteFloat = Field(alias="pointsPerHour", ge=0)
+    freeleech_tokens: NonNegativeInt = Field(alias="freeleechTokens")
+    invites_left: NonNegativeInt = Field(alias="invitesLeft")
 
 
 class V3xError(Exception):

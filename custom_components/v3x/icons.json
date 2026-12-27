@@ -36,6 +36,18 @@
       },
       "prestige": {
         "default": "mdi:trophy-outline"
+      },
+      "bonus_points": {
+        "default": "mdi:star-circle-outline"
+      },
+      "points_per_hour": {
+        "default": "mdi:clock-star-four-points-outline"
+      },
+      "freeleech_tokens": {
+        "default": "mdi:ticket-confirmation-outline"
+      },
+      "invites_left": {
+        "default": "mdi:account-plus-outline"
       }
     }
   }

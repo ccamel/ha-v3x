@@ -57,6 +57,18 @@
       },
       "prestige": {
         "name": "Prestige"
+      },
+      "bonus_points": {
+        "name": "Bonus points"
+      },
+      "points_per_hour": {
+        "name": "Bonus points per hour"
+      },
+      "freeleech_tokens": {
+        "name": "Freeleech tokens"
+      },
+      "invites_left": {
+        "name": "Remaining invites"
       }
     }
   },

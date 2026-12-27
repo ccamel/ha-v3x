@@ -51,36 +51,34 @@ def _transfer_description(
     )
 
 
-def _integer_measurement(
-    key: str, value_fn: Callable[[Profile], int | None], *, unit: str | None = None
+def _measurement(
+    key: str,
+    value_fn: Callable[[Profile], int | float | None],
+    *,
+    unit: str | None = None,
+    precision: int = 0,
 ) -> V3xSensorDescription:
-    """Describe a whole-number snapshot of the account."""
+    """Describe a current account value with its suggested display precision."""
     return V3xSensorDescription(
         key=key,
         translation_key=key,
         value_fn=value_fn,
         native_unit_of_measurement=unit,
         state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
+        suggested_display_precision=precision,
     )
 
 
 _SENSORS = (
-    V3xSensorDescription(
-        key="sharing_ratio",
-        translation_key="sharing_ratio",
-        value_fn=lambda profile: profile.ratio,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=3,
-    ),
+    _measurement("sharing_ratio", lambda profile: profile.ratio, precision=3),
     _transfer_description("uploaded", lambda profile: profile.uploaded),
     _transfer_description("downloaded", lambda profile: profile.downloaded),
     _transfer_description("downloaded_real", lambda profile: profile.downloaded_real),
     _transfer_description(
         "buffer", lambda profile: profile.buffer, SensorStateClass.MEASUREMENT
     ),
-    _integer_measurement("seeding", lambda profile: profile.seeding),
-    _integer_measurement("leeching", lambda profile: profile.leeching),
+    _measurement("seeding", lambda profile: profile.seeding),
+    _measurement("leeching", lambda profile: profile.leeching),
     V3xSensorDescription(
         key="seed_time",
         translation_key="seed_time",
@@ -91,12 +89,19 @@ _SENSORS = (
         suggested_display_precision=2,
         state_class=SensorStateClass.TOTAL,
     ),
-    _integer_measurement("level", lambda profile: profile.level),
-    _integer_measurement("xp", lambda profile: profile.xp, unit="XP"),
-    _integer_measurement(
-        "next_level_xp", lambda profile: profile.next_level_xp, unit="XP"
+    _measurement("level", lambda profile: profile.level),
+    _measurement("xp", lambda profile: profile.xp, unit="XP"),
+    _measurement("next_level_xp", lambda profile: profile.next_level_xp, unit="XP"),
+    _measurement("prestige", lambda profile: profile.prestige),
+    _measurement("bonus_points", lambda profile: profile.bonus_points, unit="pts"),
+    _measurement(
+        "points_per_hour",
+        lambda profile: profile.points_per_hour,
+        unit="pts/h",
+        precision=2,
     ),
-    _integer_measurement("prestige", lambda profile: profile.prestige),
+    _measurement("freeleech_tokens", lambda profile: profile.freeleech_tokens),
+    _measurement("invites_left", lambda profile: profile.invites_left),
 )
 
 
