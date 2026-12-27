@@ -105,6 +105,15 @@ async def test_success_identity_and_unload(
     assert device is not None  # noqa: S101
     assert (DOMAIN, "account-1") in device.identifiers  # noqa: S101
 
+    icons = await async_get_icons(hass, "entity", {DOMAIN})
+    sensor_icons = icons[DOMAIN]["sensor"]
+    entries = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    keys = {item.translation_key for item in entries if item.domain == "sensor"}
+    assert sensor_icons.keys() == keys  # noqa: S101
+    defaults = {icon["default"] for icon in sensor_icons.values()}
+    assert len(defaults) == len(keys)  # noqa: S101
+    assert all(icon.startswith("mdi:") for icon in defaults)  # noqa: S101
+
     assert await hass.config_entries.async_unload(entry.entry_id)  # noqa: S101
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).state == STATE_UNAVAILABLE  # type: ignore[union-attr]  # noqa: S101
@@ -198,15 +207,12 @@ async def test_sharing_activity_sensors(
     ratio = registry.async_get(sensor_id(hass, "account-1"))
     assert ratio is not None  # noqa: S101
     assert ratio.device_id is not None  # noqa: S101
-    icons = await async_get_icons(hass, "entity", {DOMAIN})
     for (key, field), name in zip(ACTIVITY_FIELDS.items(), names, strict=True):
         entity_id = sensor_id(hass, "account-1", key)
         entity = registry.async_get(entity_id)
         assert entity is not None  # noqa: S101
         assert entity.device_id == ratio.device_id  # noqa: S101
         assert entity.original_name == name  # noqa: S101
-        icon = icons[DOMAIN]["sensor"][entity.translation_key]["default"]
-        assert icon.startswith("mdi:")  # noqa: S101
         sensor = hass.data[DATA_COMPONENT].get_entity(entity_id)
         assert sensor is not None  # noqa: S101
         assert type(sensor.native_value) is int  # noqa: S101

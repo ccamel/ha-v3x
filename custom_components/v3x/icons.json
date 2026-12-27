@@ -1,6 +1,21 @@
 {
   "entity": {
     "sensor": {
+      "sharing_ratio": {
+        "default": "mdi:scale-balance"
+      },
+      "uploaded": {
+        "default": "mdi:upload"
+      },
+      "downloaded": {
+        "default": "mdi:download"
+      },
+      "downloaded_real": {
+        "default": "mdi:download-outline"
+      },
+      "buffer": {
+        "default": "mdi:wallet-outline"
+      },
       "seeding": {
         "default": "mdi:upload-network"
       },
