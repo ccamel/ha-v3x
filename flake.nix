@@ -23,6 +23,7 @@
             packages = with pkgs; [
               python314
               uv
+              ffmpeg-headless
               git
               gh
               jq
@@ -43,9 +44,16 @@
             UV_PYTHON = "${pkgs.python314}/bin/python3.14";
             UV_PYTHON_DOWNLOADS = "never";
 
-            # Manylinux wheels need the compiler runtime on NixOS.
+            # PyTurboJPEG loads its native library at runtime. Manylinux wheels
+            # also need the compiler runtime on NixOS.
+            DYLD_LIBRARY_PATH = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin (
+              pkgs.lib.makeLibraryPath [ pkgs.libjpeg_turbo ]
+            );
             LD_LIBRARY_PATH = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux (
-              pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ]
+              pkgs.lib.makeLibraryPath [
+                pkgs.stdenv.cc.cc.lib
+                pkgs.libjpeg_turbo
+              ]
             );
 
             shellHook = ''

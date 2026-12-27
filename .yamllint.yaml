@@ -4,6 +4,7 @@ ignore: |
   /.direnv/
   /.venv/
   /.git/
+  /config/
 
 rules:
   document-start: disable

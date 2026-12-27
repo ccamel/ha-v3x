@@ -4,6 +4,33 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list --unsorted
 
+# Run Home Assistant at http://localhost:8123 with persistent state in config/.
+[group('Development')]
+run: (_run "info")
+
+# Run the same Home Assistant instance with debug logging.
+[group('Development')]
+run-debug: (_run "debug")
+
+# Python -m finds custom_components at the project root. Only the server needs
+# newer orjson: 3.11.9 can segfault freeing cached Fragments on Python 3.14.
+_run $HA_LOG_LEVEL:
+    @if [[ ! -f config/configuration.yaml ]]; then uv run --locked python scripts/initialize.py; fi
+    uv run --locked --group runtime --with orjson==3.13.0 env -u UV_PYTHON python -m homeassistant --config config --verbose
+
+# Delete the local Home Assistant configuration, credentials and history.
+[group('Development')]
+[confirm("Permanently delete all Home Assistant data in config/?")]
+reset:
+    rm -rf -- config
+
+# Remove bytecode, tool caches and test reports without touching Home Assistant.
+[group('Development')]
+clean:
+    rm -rf -- __pycache__ .pytest_cache .mypy_cache .ruff_cache .uv_cache htmlcov
+    rm -f -- *.py[co] .coverage .coverage.* coverage.xml junit*.xml
+    find custom_components scripts tests \( -type d -name __pycache__ -o -type f -name '*.py[co]' \) -prune -exec rm -rf -- {} +
+
 # Run working-tree lint, formatting checks, types, flake validation and tests.
 [group('Quality')]
 check: lint check-format check-types check-nix test
@@ -34,7 +61,7 @@ lint-editorconfig:
 # Lint repository Markdown files.
 [group('Linters')]
 lint-markdown:
-    markdownlint-cli2 '**/*.md' '#.direnv' '#.venv'
+    markdownlint-cli2 '**/*.md' '#.direnv' '#.venv' '#config'
 
 # Lint repository YAML files.
 [group('Linters')]
@@ -45,7 +72,7 @@ lint-yaml:
 [group('Linters')]
 lint-nix:
     statix check .
-    deadnix --fail .
+    deadnix --fail . --exclude config
 
 # Validate GitHub Actions workflows.
 [group('Linters')]

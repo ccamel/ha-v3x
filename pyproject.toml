@@ -18,6 +18,27 @@ dev = [
     "mypy==2.5.0",
 ]
 lint = ["ruff==0.17.8"]
+# Match Home Assistant's built-in platforms and onboarding integrations so
+# startup doesn't install packages into the development environment at runtime.
+runtime = [
+    "gazetteer-matcher==1.1.0",
+    "gTTS==2.5.4",
+    "ha-ffmpeg==3.2.2",
+    "hassil==3.12.1",
+    "home-assistant-frontend==20260930.5",
+    "home-assistant-intents==2026.10.6",
+    "infrared-protocols==10.1.0",
+    "mutagen==1.48.1",
+    "pycountry==24.6.1",
+    "PyMetno==0.13.0",
+    "pymicro-vad==1.0.1",
+    "pyotp==2.10.0",
+    "PyQRCode==1.2.1",
+    "pyspeex-noise==1.0.2",
+    "PyTurboJPEG==1.8.3",
+    "radios==1.0.0",
+    "rf-protocols==4.3.0",
+]
 
 [tool.uv]
 package = false
