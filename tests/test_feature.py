@@ -284,6 +284,31 @@ async def test_progression_sensors(
         assert state.attributes.get("unit_of_measurement") == unit  # noqa: S101
 
 
+async def test_maximum_level_at_setup(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A maximum-level account loads and can later report a numeric XP target."""
+    aioclient_mock.get(PROFILE_URL, json={**PROFILE, "nextLevelXp": None})
+    result = await create_account(hass)
+    assert result["type"] is data_entry_flow.FlowResultType.CREATE_ENTRY  # noqa: S101
+    entry: ConfigEntry[Any] = result["result"]
+    entity_id = sensor_id(hass, "account-1", "next_level_xp")
+    assert hass.states.is_state(entity_id, STATE_UNKNOWN)  # noqa: S101
+    keys = ("sharing_ratio", *TRANSFER_FIELDS, *ACTIVITY_FIELDS, *PROGRESSION_FIELDS)
+    for key in keys:
+        if key == "next_level_xp":
+            continue
+        state = hass.states.get(sensor_id(hass, "account-1", key))
+        assert state is not None  # noqa: S101
+        assert state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)  # noqa: S101
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.is_state(entity_id, str(PROFILE["nextLevelXp"]))  # noqa: S101
+
+
 @pytest.mark.parametrize(
     ("response", "expected"),
     [
@@ -437,13 +462,14 @@ async def test_scan_interval_options(
     "progression",
     [
         {"level": 4, "xp": 20_000, "nextLevelXp": 210_000, "prestige": 2},
+        {"level": 4, "xp": 200_000, "nextLevelXp": None, "prestige": 1},
         {"level": 2, "xp": 500, "nextLevelXp": 100, "prestige": 0},
     ],
 )
 async def test_periodic_refresh(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
-    progression: dict[str, int],
+    progression: dict[str, int | None],
 ) -> None:
     """The coordinator polls after its configured interval, not before."""
     aioclient_mock.get(PROFILE_URL, json=PROFILE)
@@ -482,6 +508,8 @@ async def test_periodic_refresh(
         if key == "seed_time":
             days = updated[field] / 86_400
             assert float(state.state) == pytest.approx(days, rel=0, abs=1e-8)  # noqa: S101
+        elif updated[field] is None:
+            assert state.state == STATE_UNKNOWN  # noqa: S101
         else:
             assert state.state == str(updated[field])  # noqa: S101
 

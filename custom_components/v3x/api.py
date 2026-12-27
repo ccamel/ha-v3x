@@ -30,7 +30,7 @@ class Profile(BaseModel):
     seed_time_seconds: NonNegativeInt = Field(alias="seedTimeSeconds")
     level: NonNegativeInt
     xp: NonNegativeInt
-    next_level_xp: NonNegativeInt = Field(alias="nextLevelXp")
+    next_level_xp: NonNegativeInt | None = Field(alias="nextLevelXp")
     prestige: NonNegativeInt
 
 

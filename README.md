@@ -40,6 +40,7 @@ appears as one device with twelve sensors that refresh together:
   displays it in days to two decimal places by default.
 - **Level**, **Experience** (XP), **Next level experience** (XP) and
   **Prestige** show the values reported by V3X, including decreases.
+  At maximum level, only **Next level experience** shows **Unknown**.
 
 The polling interval defaults to 15 minutes and can be changed in the
 integration options for each account. Server rate limits may delay

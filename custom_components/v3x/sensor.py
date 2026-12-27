@@ -52,7 +52,7 @@ def _transfer_description(
 
 
 def _integer_measurement(
-    key: str, value_fn: Callable[[Profile], int], *, unit: str | None = None
+    key: str, value_fn: Callable[[Profile], int | None], *, unit: str | None = None
 ) -> V3xSensorDescription:
     """Describe a whole-number snapshot of the account."""
     return V3xSensorDescription(
@@ -133,5 +133,5 @@ class V3xSensor(CoordinatorEntity[V3xCoordinator], SensorEntity):
 
     @property
     def native_value(self) -> int | float | None:
-        """Return the unrounded profile value, or unknown for a null ratio."""
+        """Return the unrounded profile value, or None for an unknown state."""
         return self.entity_description.value_fn(self.coordinator.data)
