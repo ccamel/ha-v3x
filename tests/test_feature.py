@@ -35,6 +35,7 @@ DOMAIN = "v3x"
 CONF_SCAN_INTERVAL = "scan_interval"
 
 if TYPE_CHECKING:
+    from freezegun.api import FrozenDateTimeFactory
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -766,6 +767,193 @@ async def test_periodic_refresh(
             assert state.state == STATE_UNKNOWN  # noqa: S101
         else:
             assert state.state == str(updated[field])  # noqa: S101
+
+
+async def _advance_to(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, when: datetime
+) -> None:
+    """Advance both the profile clock and Home Assistant's scheduled callbacks."""
+    freezer.move_to(when)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    ("expirations", "polls"),
+    [
+        ((5, None), (5, 15)),
+        ((20, None), (15, 20, 30)),
+        ((9, 3), (3, 9, 15)),
+        ((3, 9), (3, 9, 15)),
+        ((5, 5), (5, 15)),
+        ((15, 15), (15, 30)),
+        ((None, None), (15,)),
+        ((-1, 0), (15,)),
+    ],
+)
+async def test_freeleech_refresh_deadlines(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    expirations: tuple[int | None, int | None],
+    polls: tuple[int, ...],
+) -> None:
+    """Each deadline gets one request even if V3X keeps reporting active periods."""
+    start = datetime.now(UTC)
+
+    def expiration(minutes: int | None) -> str | None:
+        if minutes is None:
+            return None
+        return (start + timedelta(minutes=minutes)).isoformat()
+
+    effective, site = expirations
+    profile = {
+        **PROFILE,
+        "freeleech": True,
+        "freeleechUntil": expiration(effective),
+        "globalFreeleech": True,
+        "globalFreeleechUntil": expiration(site),
+    }
+    aioclient_mock.get(PROFILE_URL, json=profile)
+    await create_account(hass)
+    for minute in polls:
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(PROFILE_URL, json=profile)
+        deadline = start + timedelta(minutes=minute)
+        await _advance_to(hass, freezer, deadline - timedelta(seconds=2))
+        assert aioclient_mock.call_count == 0  # noqa: S101
+        await _advance_to(hass, freezer, deadline)
+        assert aioclient_mock.call_count == 1  # noqa: S101
+        for key in BINARY_KEYS:
+            entity_id = sensor_id(hass, "account-1", key)
+            assert hass.states.is_state(entity_id, STATE_ON)  # noqa: S101
+
+
+@pytest.mark.parametrize(
+    "replacement", [3, 10, None], ids=["shorten", "extend", "remove"]
+)
+async def test_freeleech_rescheduled_from_response(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    replacement: int | None,
+) -> None:
+    """A refreshed profile supersedes the old end time, even for an active period."""
+    start = datetime.now(UTC)
+    original = start + timedelta(minutes=6)
+    aioclient_mock.get(
+        PROFILE_URL,
+        json={**PROFILE, "freeleech": True, "freeleechUntil": original.isoformat()},
+    )
+    result = await create_account(hass)
+    entry: ConfigEntry[Any] = result["result"]
+    entity_id = sensor_id(hass, "account-1", "freeleech")
+
+    updated = start + timedelta(minutes=replacement) if replacement else None
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        PROFILE_URL,
+        json={
+            **PROFILE,
+            "freeleech": True,
+            "freeleechUntil": updated.isoformat() if updated else None,
+            "globalFreeleechUntil": original.isoformat(),  # Inactive.
+        },
+    )
+    await entry.runtime_data.async_refresh()
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    deadline = updated or start + timedelta(minutes=15)
+    await _advance_to(hass, freezer, deadline - timedelta(seconds=2))
+    assert aioclient_mock.call_count == 0  # noqa: S101
+    assert hass.states.is_state(entity_id, STATE_ON)  # noqa: S101
+    await _advance_to(hass, freezer, deadline)
+    assert aioclient_mock.call_count == 1  # noqa: S101
+    assert hass.states.is_state(entity_id, STATE_OFF)  # noqa: S101
+    if deadline < original:
+        await _advance_to(hass, freezer, original)
+        assert aioclient_mock.call_count == 1  # noqa: S101
+
+
+async def test_freeleech_rate_limit(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A 429 at expiration delays both the other expiration and regular poll."""
+    start = datetime.now(UTC)
+    first = start + timedelta(minutes=2)
+    second = start + timedelta(minutes=4)
+    aioclient_mock.get(
+        PROFILE_URL,
+        json={
+            **PROFILE,
+            "freeleech": True,
+            "freeleechUntil": first.isoformat(),
+            "globalFreeleech": True,
+            "globalFreeleechUntil": second.isoformat(),
+        },
+    )
+    await create_account(hass)
+    entity_id = sensor_id(hass, "account-1", "freeleech")
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, status=429, headers={"Retry-After": "1200"})
+    await _advance_to(hass, freezer, first)
+    assert aioclient_mock.call_count == 1  # noqa: S101
+    assert hass.states.is_state(entity_id, STATE_UNAVAILABLE)  # noqa: S101
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    retry = first + timedelta(minutes=20)
+    await _advance_to(hass, freezer, second)
+    await _advance_to(hass, freezer, retry - timedelta(seconds=2))
+    assert aioclient_mock.call_count == 0  # noqa: S101
+    await _advance_to(hass, freezer, retry)
+    assert aioclient_mock.call_count == 1  # noqa: S101
+    assert hass.states.is_state(entity_id, STATE_OFF)  # noqa: S101
+
+
+async def test_freeleech_unload_and_options_reload(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Unloading one account and reloading another cancel only their old timers."""
+    start = datetime.now(UTC)
+    first = start + timedelta(minutes=2)
+    second = start + timedelta(minutes=4)
+    other_url = "https://second.example"
+    other_profile = {**PROFILE, "id": "account-2", "username": "bob"}
+    aioclient_mock.get(
+        PROFILE_URL,
+        json={**PROFILE, "freeleech": True, "freeleechUntil": first.isoformat()},
+    )
+    alice = (await create_account(hass))["result"]
+    aioclient_mock.get(
+        f"{other_url}/api/me",
+        json={**other_profile, "freeleech": True, "freeleechUntil": second.isoformat()},
+    )
+    bob = (await create_account(hass, other_url))["result"]
+    assert await hass.config_entries.async_unload(alice.entry_id)  # noqa: S101
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    aioclient_mock.get(f"{other_url}/api/me", json=other_profile)
+    await _advance_to(hass, freezer, first)
+    assert aioclient_mock.call_count == 0  # noqa: S101
+    entity_id = sensor_id(hass, "account-2", "freeleech")
+    assert hass.states.is_state(entity_id, STATE_ON)  # noqa: S101
+
+    options = await hass.config_entries.options.async_init(bob.entry_id)
+    await hass.config_entries.options.async_configure(
+        options["flow_id"], {CONF_SCAN_INTERVAL: 5}
+    )
+    await hass.async_block_till_done()
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{other_url}/api/me", json=other_profile)
+    await _advance_to(hass, freezer, second)
+    assert aioclient_mock.call_count == 0  # noqa: S101
+    await _advance_to(hass, freezer, first + timedelta(minutes=5))
+    assert aioclient_mock.call_count == 1  # noqa: S101
 
 
 async def test_rate_limit_schedules_retry_and_preserves_poll_interval(

@@ -59,8 +59,10 @@ appears as one device with sensors that refresh together:
   that timestamp shows **Unknown** even if the period is active.
 
 The polling interval defaults to 15 minutes and can be changed in the
-integration options for each account. Server rate limits may delay
-updates.
+integration options for each account. When V3X reports an end time
+for an active freeleech period, Home Assistant also checks the account
+at that time. Only a response from V3X can turn freeleech off. Server
+rate limits may delay updates.
 
 ## Privacy & Trust
 

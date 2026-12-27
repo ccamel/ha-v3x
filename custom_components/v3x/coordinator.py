@@ -5,9 +5,12 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, override
 
 from homeassistant.const import CONF_API_KEY, CONF_URL
+from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     Profile,
@@ -20,6 +23,8 @@ from .api import (
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -41,11 +46,49 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
             ),
         )
         self._entry = entry
+        self._pending_poll: datetime | None = None
         self._retry_not_before = 0.0
         self._client = V3xClient(
             async_get_clientsession(hass),
             entry.data[CONF_URL],
             entry.data[CONF_API_KEY],
+        )
+
+    @callback
+    @override
+    def _schedule_refresh(self) -> None:
+        """Bring the next poll forward without shifting the regular cadence."""
+        if not self.last_update_success or not self.update_interval:
+            # Let Home Assistant schedule retries, including Retry-After.
+            super()._schedule_refresh()
+            return
+        if self._entry.pref_disable_polling:
+            return
+
+        now = dt_util.utcnow()
+        if self._pending_poll is not None and self._pending_poll <= now:
+            self._pending_poll = None
+
+        deadline = self._pending_poll
+        for active, until in (
+            (self.data.freeleech, self.data.freeleech_until),
+            (self.data.global_freeleech, self.data.global_freeleech_until),
+        ):
+            if not active or until is None or until <= now:
+                continue
+            if deadline is None or until < deadline:
+                deadline = until
+
+        if deadline is None or deadline - now > self.update_interval:
+            super()._schedule_refresh()
+            return
+
+        # Use the coordinator's single timer so refreshes and unload cancel it.
+        if self._pending_poll is None:
+            self._pending_poll = now + self.update_interval
+        self._async_unsub_refresh()
+        self._unsub_refresh = async_track_point_in_utc_time(
+            self.hass, self._handle_refresh_interval, deadline
         )
 
     @override
