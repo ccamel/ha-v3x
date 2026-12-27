@@ -36,7 +36,7 @@ class V3xSensorDescription(SensorEntityDescription):
 def _transfer_description(
     key: str,
     value_fn: Callable[[Profile], int],
-    state_class: SensorStateClass = SensorStateClass.TOTAL_INCREASING,
+    state_class: SensorStateClass = SensorStateClass.TOTAL,
 ) -> V3xSensorDescription:
     """Describe a byte count and let Home Assistant handle display conversion."""
     return V3xSensorDescription(

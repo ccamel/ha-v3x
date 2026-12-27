@@ -31,10 +31,14 @@ integration validates them against your account profile. Each account
 appears as one device with twelve sensors that refresh together:
 
 - **Sharing ratio** shows your current ratio.
-- **Uploaded**, **Downloaded** and **Real downloaded** track cumulative
-  transfer volumes. **Buffer** shows your remaining allowance and can
-  be negative. All four use bytes and display in GiB by default.
-- **Seeding** and **Leeching** count the torrents you are currently
+- **Uploads counted toward ratio** and **Downloads counted toward ratio**
+  show the volumes V3X uses for your sharing ratio.
+  **Actual downloads (including freeleech)** shows all downloaded data,
+  even when it does not count toward your ratio.
+- **Buffer** is the difference V3X reports between uploads and downloads
+  counted toward your ratio. It can be negative. All four transfer
+  sensors use bytes and display in GiB by default.
+- **Seeding** and **Leeching** count the releases you are currently
   seeding and downloading, respectively.
 - **Seed time** tracks cumulative seeding time in seconds. Home Assistant
   displays it in days to two decimal places by default.

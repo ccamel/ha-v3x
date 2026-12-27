@@ -137,14 +137,22 @@ async def test_success_identity_and_unload(
 @pytest.mark.parametrize(
     ("language", "names"),
     [
-        ("en", ("Uploaded", "Downloaded", "Real downloaded", "Buffer")),
+        (
+            "en",
+            (
+                "Uploads counted toward ratio",
+                "Downloads counted toward ratio",
+                "Actual downloads (including freeleech)",
+                "Buffer",
+            ),
+        ),
         (
             "fr",
             (
-                "Volume envoyé",
-                "Téléchargement décompté",
-                "Téléchargement réel",
-                "Marge de téléchargement",
+                "Volume envoyé retenu pour le ratio",
+                "Volume téléchargé retenu pour le ratio",
+                "Volume réellement téléchargé (freeleech inclus)",
+                "Solde de partage",
             ),
         ),
     ],
@@ -190,7 +198,7 @@ async def test_transfer_sensors(
         assert state is not None  # noqa: S101
         assert state.attributes["device_class"] == "data_size"  # noqa: S101
         assert state.attributes["unit_of_measurement"] == "GiB"  # noqa: S101
-        expected_class = "measurement" if key == "buffer" else "total_increasing"
+        expected_class = "measurement" if key == "buffer" else "total"
         assert state.attributes["state_class"] == expected_class  # noqa: S101
         # Home Assistant serializes the converted GiB state with limited precision.
         expected_gib = payload[field] / 2**30
@@ -479,7 +487,7 @@ async def test_periodic_refresh(
     updated = {
         **PROFILE,
         "ratio": 2,
-        "uploaded": 200 * 2**30,
+        "uploaded": 28 * 2**30,
         "downloaded": 30 * 2**30,
         "downloadedReal": 40 * 2**30,
         "buffer": -2 * 2**30,

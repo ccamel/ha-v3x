@@ -26,13 +26,13 @@
         "name": "Sharing ratio"
       },
       "uploaded": {
-        "name": "Uploaded"
+        "name": "Uploads counted toward ratio"
       },
       "downloaded": {
-        "name": "Downloaded"
+        "name": "Downloads counted toward ratio"
       },
       "downloaded_real": {
-        "name": "Real downloaded"
+        "name": "Actual downloads (including freeleech)"
       },
       "buffer": {
         "name": "Buffer"
