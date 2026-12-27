@@ -7,7 +7,7 @@ from http import HTTPStatus
 from typing import Annotated
 
 import aiohttp
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, ValidationError
 
 _EPOCH_RESET_THRESHOLD = 1_000_000_000
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
@@ -21,6 +21,10 @@ class Profile(BaseModel):
     id: Annotated[str, Field(min_length=1)]
     username: Annotated[str, Field(min_length=1)]
     ratio: Annotated[float, Field(allow_inf_nan=False)] | None
+    uploaded: NonNegativeInt
+    downloaded: NonNegativeInt
+    downloaded_real: NonNegativeInt = Field(alias="downloadedReal")
+    buffer: int
 
 
 class V3xError(Exception):

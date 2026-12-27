@@ -24,6 +24,18 @@
     "sensor": {
       "sharing_ratio": {
         "name": "Sharing ratio"
+      },
+      "uploaded": {
+        "name": "Uploaded"
+      },
+      "downloaded": {
+        "name": "Downloaded"
+      },
+      "downloaded_real": {
+        "name": "Real downloaded"
+      },
+      "buffer": {
+        "name": "Buffer"
       }
     }
   },

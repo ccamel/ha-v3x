@@ -9,12 +9,15 @@ import aiohttp
 import probatio as vol
 import pytest
 from homeassistant import config_entries, data_entry_flow
+from homeassistant.components.sensor import DATA_COMPONENT
 from homeassistant.const import CONF_API_KEY, CONF_URL, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 import custom_components
+
+from . import PROFILE
 
 DOMAIN = "v3x"
 CONF_SCAN_INTERVAL = "scan_interval"
@@ -28,7 +31,12 @@ if TYPE_CHECKING:
 
 BASE_URL = "https://v3x.example"
 PROFILE_URL = f"{BASE_URL}/api/me"
-PROFILE = {"id": "account-1", "username": "alice", "ratio": 1.25}
+TRANSFER_FIELDS = {
+    "uploaded": "uploaded",
+    "downloaded": "downloaded",
+    "downloaded_real": "downloadedReal",
+    "buffer": "buffer",
+}
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
 
@@ -57,10 +65,10 @@ async def create_account(
     return result
 
 
-def ratio_entity_id(hass: HomeAssistant, account_id: str) -> str:
-    """Find the ratio sensor by its stable registry identity."""
+def sensor_id(hass: HomeAssistant, account_id: str, key: str = "sharing_ratio") -> str:
+    """Find an account sensor by its stable registry identity."""
     entity_id = er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, f"{account_id}_sharing_ratio"
+        "sensor", DOMAIN, f"{account_id}_{key}"
     )
     assert entity_id is not None  # noqa: S101
     return entity_id
@@ -82,7 +90,7 @@ async def test_success_identity_and_unload(
         for call in aioclient_mock.mock_calls
     )
 
-    entity_id = ratio_entity_id(hass, "account-1")
+    entity_id = sensor_id(hass, "account-1")
     assert hass.states.get(entity_id).state == "1.25"  # type: ignore[union-attr]  # noqa: S101
     entity = er.async_get(hass).async_get(entity_id)
     assert entity is not None  # noqa: S101
@@ -100,16 +108,76 @@ async def test_success_identity_and_unload(
 
 
 @pytest.mark.parametrize(
+    ("language", "names"),
+    [
+        ("en", ("Uploaded", "Downloaded", "Real downloaded", "Buffer")),
+        (
+            "fr",
+            (
+                "Volume envoyé",
+                "Téléchargement décompté",
+                "Téléchargement réel",
+                "Marge de téléchargement",
+            ),
+        ),
+    ],
+)
+async def test_transfer_sensors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    language: str,
+    names: tuple[str, ...],
+) -> None:
+    """Account sensors keep exact bytes while Home Assistant displays GiB."""
+    hass.config.language = language
+    payload = {
+        **PROFILE,
+        "uploaded": 2**55 + 1,
+        "downloaded": 2**53 + 3,
+        "downloadedReal": 2**54 + 5,
+        "buffer": -(2**30),
+    }
+    aioclient_mock.get(PROFILE_URL, json=payload)
+    await create_account(hass)
+    # One validation request and one initial coordinator refresh.
+    expected_requests = 2
+    assert aioclient_mock.call_count == expected_requests  # noqa: S101
+    registry = er.async_get(hass)
+    ratio = registry.async_get(sensor_id(hass, "account-1"))
+    assert ratio is not None  # noqa: S101
+    assert ratio.device_id is not None  # noqa: S101
+    precision = 2
+    for (key, field), name in zip(TRANSFER_FIELDS.items(), names, strict=True):
+        entity_id = sensor_id(hass, "account-1", key)
+        entity = registry.async_get(entity_id)
+        assert entity is not None  # noqa: S101
+        assert entity.device_id == ratio.device_id  # noqa: S101
+        assert entity.original_name == name  # noqa: S101
+        sensor = hass.data[DATA_COMPONENT].get_entity(entity_id)
+        assert sensor is not None  # noqa: S101
+        assert type(sensor.native_value) is int  # noqa: S101
+        assert sensor.native_value == payload[field]  # noqa: S101
+        assert sensor.native_unit_of_measurement == "B"  # noqa: S101
+        assert sensor.suggested_display_precision == precision  # noqa: S101
+        state = hass.states.get(entity_id)
+        assert state is not None  # noqa: S101
+        assert state.attributes["device_class"] == "data_size"  # noqa: S101
+        assert state.attributes["unit_of_measurement"] == "GiB"  # noqa: S101
+        expected_class = "measurement" if key == "buffer" else "total_increasing"
+        assert state.attributes["state_class"] == expected_class  # noqa: S101
+        # Home Assistant serializes the converted GiB state with limited precision.
+        expected_gib = payload[field] / 2**30
+        assert float(state.state) == pytest.approx(expected_gib, abs=1e-8)  # noqa: S101
+
+
+@pytest.mark.parametrize(
     ("response", "expected"),
     [
         ({"status": 401}, "invalid_auth"),
         ({"status": 403}, "invalid_auth"),
         ({"status": 429, "headers": {"Retry-After": "120"}}, "rate_limited"),
         ({"exc": aiohttp.ClientConnectionError("offline")}, "cannot_connect"),
-        (
-            {"json": {"id": "account-1", "username": "alice", "ratio": "bad"}},
-            "invalid_response",
-        ),
+        ({"json": {**PROFILE, "ratio": "bad"}}, "invalid_response"),
         ({"text": "not json"}, "invalid_response"),
     ],
 )
@@ -143,14 +211,27 @@ async def test_duplicate_across_urls_and_multiple_accounts(
     third_url = "https://second.example"
     aioclient_mock.get(
         f"{third_url}/api/me",
-        json={"id": "account-2", "username": "bob", "ratio": 3},
+        json={
+            **PROFILE,
+            "id": "account-2",
+            "username": "bob",
+            "ratio": 3,
+            **dict.fromkeys(TRANSFER_FIELDS.values(), 0),
+        },
     )
     second = await create_account(hass, third_url, "bob-secret")
     assert second["type"] is data_entry_flow.FlowResultType.CREATE_ENTRY  # noqa: S101
     expected_accounts = 2
     assert len(hass.config_entries.async_entries(DOMAIN)) == expected_accounts  # noqa: S101
-    assert hass.states.get(ratio_entity_id(hass, "account-1")).state == "1.25"  # type: ignore[union-attr]  # noqa: S101
-    assert hass.states.get(ratio_entity_id(hass, "account-2")).state == "3.0"  # type: ignore[union-attr]  # noqa: S101
+    assert hass.states.get(sensor_id(hass, "account-1")).state == "1.25"  # type: ignore[union-attr]  # noqa: S101
+    assert hass.states.get(sensor_id(hass, "account-2")).state == "3.0"  # type: ignore[union-attr]  # noqa: S101
+    for key in TRANSFER_FIELDS:
+        alice = hass.states.get(sensor_id(hass, "account-1", key))
+        bob = hass.states.get(sensor_id(hass, "account-2", key))
+        assert alice is not None  # noqa: S101
+        assert float(alice.state) > 0  # noqa: S101
+        assert bob is not None  # noqa: S101
+        assert float(bob.state) == 0  # noqa: S101
 
 
 async def test_nullable_ratio_and_refresh_recovery(
@@ -160,7 +241,7 @@ async def test_nullable_ratio_and_refresh_recovery(
     aioclient_mock.get(PROFILE_URL, json={**PROFILE, "ratio": None})
     result = await create_account(hass)
     entry: ConfigEntry[Any] = result["result"]
-    entity_id = ratio_entity_id(hass, "account-1")
+    entity_id = sensor_id(hass, "account-1")
     assert hass.states.get(entity_id).state == STATE_UNKNOWN  # type: ignore[union-attr]  # noqa: S101
 
     aioclient_mock.clear_requests()
@@ -183,11 +264,11 @@ async def test_identity_change_does_not_replace_account(
     aioclient_mock.get(PROFILE_URL, json=PROFILE)
     result = await create_account(hass)
     entry: ConfigEntry[Any] = result["result"]
-    entity_id = ratio_entity_id(hass, "account-1")
+    entity_id = sensor_id(hass, "account-1")
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(
-        PROFILE_URL, json={"id": "account-2", "username": "bob", "ratio": 9}
+        PROFILE_URL, json={**PROFILE, "id": "account-2", "username": "bob", "ratio": 9}
     )
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
@@ -203,7 +284,7 @@ async def test_identity_change_does_not_replace_account(
     aioclient_mock.get(PROFILE_URL, json={**PROFILE, "username": "renamed", "ratio": 4})
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert ratio_entity_id(hass, "account-1") == entity_id  # noqa: S101
+    assert sensor_id(hass, "account-1") == entity_id  # noqa: S101
     assert hass.states.get(entity_id).state == "4.0"  # type: ignore[union-attr]  # noqa: S101
 
 
@@ -242,9 +323,17 @@ async def test_periodic_refresh(
     """The coordinator polls after its configured interval, not before."""
     aioclient_mock.get(PROFILE_URL, json=PROFILE)
     await create_account(hass)
-    entity_id = ratio_entity_id(hass, "account-1")
+    entity_id = sensor_id(hass, "account-1")
     aioclient_mock.clear_requests()
-    aioclient_mock.get(PROFILE_URL, json={**PROFILE, "ratio": 2})
+    updated = {
+        **PROFILE,
+        "ratio": 2,
+        "uploaded": 200 * 2**30,
+        "downloaded": 30 * 2**30,
+        "downloadedReal": 40 * 2**30,
+        "buffer": -2 * 2**30,
+    }
+    aioclient_mock.get(PROFILE_URL, json=updated)
     now = datetime.now(UTC)
 
     async_fire_time_changed(hass, now + timedelta(minutes=14))
@@ -254,6 +343,10 @@ async def test_periodic_refresh(
     await hass.async_block_till_done()
     assert aioclient_mock.call_count == 1  # noqa: S101
     assert hass.states.get(entity_id).state == "2.0"  # type: ignore[union-attr]  # noqa: S101
+    for key, field in TRANSFER_FIELDS.items():
+        state = hass.states.get(sensor_id(hass, "account-1", key))
+        assert state is not None  # noqa: S101
+        assert float(state.state) == updated[field] / 2**30  # noqa: S101
 
 
 async def test_rate_limit_schedules_retry_and_preserves_poll_interval(
@@ -268,7 +361,7 @@ async def test_rate_limit_schedules_retry_and_preserves_poll_interval(
         options["flow_id"], {CONF_SCAN_INTERVAL: 30}
     )
     await hass.async_block_till_done()
-    entity_id = ratio_entity_id(hass, "account-1")
+    entity_id = sensor_id(hass, "account-1")
     aioclient_mock.clear_requests()
     aioclient_mock.get(PROFILE_URL, status=429, headers={"Retry-After": "120"})
     await entry.runtime_data.async_refresh()

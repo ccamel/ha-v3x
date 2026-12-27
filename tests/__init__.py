@@ -1,1 +1,11 @@
 """Tests for the integration."""
+
+PROFILE = {
+    "id": "account-1",
+    "username": "alice",
+    "ratio": 1.25,
+    "uploaded": 42_949_672_960,
+    "downloaded": 34_359_738_368,
+    "downloadedReal": 51_539_607_552,
+    "buffer": 8_589_934_592,
+}

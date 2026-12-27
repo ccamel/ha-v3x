@@ -24,6 +24,18 @@
     "sensor": {
       "sharing_ratio": {
         "name": "Ratio de partage"
+      },
+      "uploaded": {
+        "name": "Volume envoyé"
+      },
+      "downloaded": {
+        "name": "Téléchargement décompté"
+      },
+      "downloaded_real": {
+        "name": "Téléchargement réel"
+      },
+      "buffer": {
+        "name": "Marge de téléchargement"
       }
     }
   },

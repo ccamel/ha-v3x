@@ -1,5 +1,6 @@
 """Exercise the V3X client and profile validation independently of the flow."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from types import SimpleNamespace
@@ -24,6 +25,8 @@ from custom_components.v3x.api import (
     V3xResponseError,
 )
 
+from . import PROFILE
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -32,7 +35,6 @@ if TYPE_CHECKING:
 
 BASE_URL = "https://v3x.example"
 PROFILE_URL = f"{BASE_URL}/api/me"
-PROFILE = {"id": "account-1", "username": "alice", "ratio": 1.25}
 
 
 def client(hass: HomeAssistant) -> V3xClient:
@@ -44,7 +46,7 @@ def client(hass: HomeAssistant) -> V3xClient:
 async def test_profile_numeric_values_and_unknown_fields(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, ratio: float | None
 ) -> None:
-    """Integers become floats, null remains null, and extra fields are ignored."""
+    """Numeric ratios become floats, null remains null, and extra fields are ignored."""
     aioclient_mock.get(
         PROFILE_URL,
         json={**PROFILE, "ratio": ratio, "extra": {"nested": [True, None]}},
@@ -54,18 +56,48 @@ async def test_profile_numeric_values_and_unknown_fields(
     assert profile.ratio is None or type(profile.ratio) is float  # noqa: S101
 
 
+async def test_profile_byte_counts(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Byte counts retain integer precision and use the server's signed buffer."""
+    payload = {**PROFILE, "uploaded": 2**53 + 1, "downloaded": 0, "buffer": -1}
+    aioclient_mock.get(PROFILE_URL, json=payload)
+    profile = await client(hass).async_get_profile()
+    assert profile.uploaded == payload["uploaded"]  # noqa: S101
+    assert profile.downloaded == 0  # noqa: S101
+    assert profile.downloaded_real == payload["downloadedReal"]  # noqa: S101
+    assert profile.buffer == -1  # noqa: S101
+
+
+@pytest.mark.parametrize("field", PROFILE)
+async def test_missing_profile_field(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, field: str
+) -> None:
+    """Every required field is identified by its API name when absent."""
+    payload = PROFILE.copy()
+    del payload[field]
+    aioclient_mock.get(PROFILE_URL, json=payload)
+    with pytest.raises(V3xResponseError, match=field):
+        await client(hass).async_get_profile()
+
+
 @pytest.mark.parametrize(
     ("payload", "field"),
     [
-        ({"username": "alice", "ratio": 1}, "id"),
         ({**PROFILE, "id": ""}, "id"),
         ({**PROFILE, "id": True}, "id"),
-        ({"id": "account-1", "ratio": 1}, "username"),
         ({**PROFILE, "username": ""}, "username"),
         ({**PROFILE, "username": False}, "username"),
-        ({"id": "account-1", "username": "alice"}, "ratio"),
         ({**PROFILE, "ratio": True}, "ratio"),
         ({**PROFILE, "ratio": "2"}, "ratio"),
+        ({**PROFILE, "uploaded": -1}, "uploaded"),
+        ({**PROFILE, "downloaded": -1}, "downloaded"),
+        ({**PROFILE, "downloadedReal": -1}, "downloadedReal"),
+        ({**PROFILE, "uploaded": 1.0}, "uploaded"),
+        ({**PROFILE, "downloaded": True}, "downloaded"),
+        ({**PROFILE, "downloadedReal": "2"}, "downloadedReal"),
+        ({**PROFILE, "buffer": None}, "buffer"),
+        ({**PROFILE, "buffer": -1.5}, "buffer"),
     ],
 )
 async def test_invalid_profiles_identify_field(
@@ -103,7 +135,7 @@ async def test_nonfinite_profile_ratio(
         {**PROFILE, "ratio": True},
         {**PROFILE, "ratio": float("nan")},
         {**PROFILE, "id": ""},
-        {"id": "account-1", "username": "alice"},
+        {**PROFILE, "buffer": False},
     ],
 )
 def test_profile_constructor_validates(payload: dict[str, Any]) -> None:
@@ -129,7 +161,7 @@ async def test_invalid_mime_type(
     """Valid JSON served as text is not accepted as a JSON response."""
     aioclient_mock.get(
         PROFILE_URL,
-        text='{"id":"account-1","username":"alice","ratio":1}',
+        text=json.dumps(PROFILE),
         headers={"Content-Type": "text/plain"},
     )
 

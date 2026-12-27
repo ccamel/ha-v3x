@@ -28,7 +28,12 @@ Open the repository in the Home Assistant Marketplace and select
 After installation, go to **Settings** > **Devices & services** and select
 **Add integration** to add V3X. Enter your API base URL and API key; the
 integration validates them against your account profile. Each account
-appears as a device with a sharing ratio sensor.
+appears as one device with five sensors: **Sharing ratio**, **Uploaded**,
+**Downloaded**, **Real downloaded** and **Buffer**.
+
+Home Assistant tracks the three transfer volumes as cumulative totals
+and the buffer as a measurement that can go negative. All four use bytes
+and display in GiB by default.
 
 The polling interval defaults to 15 minutes and can be changed in the
 integration options for each account. Server rate limits may delay
