@@ -101,8 +101,8 @@ class IntegrationBlueprintApiClient:
         self,
         method: str,
         url: str,
-        data: dict | None = None,
-        headers: dict | None = None,
+        data: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> Any:
         """Get information from the API."""
         try:

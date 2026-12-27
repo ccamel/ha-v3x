@@ -54,7 +54,7 @@ class IntegrationBlueprintSwitch(IntegrationBlueprintEntity, SwitchEntity):
     @property
     def is_on(self) -> bool:
         """Return true if the switch is on."""
-        return self.coordinator.data.get("title", "") == "foo"
+        return bool(self.coordinator.data.get("title", "") == "foo")
 
     async def async_turn_on(self, **_: Any) -> None:
         """Turn on the switch."""
