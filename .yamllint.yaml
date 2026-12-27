@@ -1,0 +1,11 @@
+extends: default
+
+ignore: |
+  /.direnv/
+  /.venv/
+  /.git/
+
+rules:
+  document-start: disable
+  truthy:
+    check-keys: false

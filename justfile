@@ -1,0 +1,99 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# List all public recipes and their parameters.
+default:
+    @just --list --unsorted
+
+# Run working-tree lint, formatting checks, types, flake validation and tests.
+[group('Quality')]
+check: lint check-format check-types check-nix test
+
+# Run all static linters without inspecting Git history.
+[group('Quality')]
+lint: lint-editorconfig lint-markdown lint-yaml lint-nix lint-actions lint-python
+
+# Apply all supported formatters.
+[group('Quality')]
+format: format-python format-nix
+
+# Run the Python test suite.
+[group('Quality')]
+test:
+    uv run --locked pytest
+
+# Run the Python test suite with coverage reporting.
+[group('Quality')]
+coverage:
+    uv run --locked pytest --cov --cov-report=term-missing
+
+# Check tracked and unignored files against EditorConfig.
+[group('Linters')]
+lint-editorconfig:
+    git ls-files -z --cached --others --exclude-standard --deduplicate | while IFS= read -r -d '' file; do if [[ -f "$file" ]]; then printf '%s\0' "$file"; fi; done | xargs -0 editorconfig-checker --
+
+# Lint repository Markdown files.
+[group('Linters')]
+lint-markdown:
+    markdownlint-cli2 '**/*.md' '#.direnv' '#.venv'
+
+# Lint repository YAML files.
+[group('Linters')]
+lint-yaml:
+    yamllint --strict .
+
+# Check Nix expressions for errors and unused declarations.
+[group('Linters')]
+lint-nix:
+    statix check .
+    deadnix --fail .
+
+# Validate GitHub Actions workflows.
+[group('Linters')]
+lint-actions:
+    actionlint
+
+# Lint Python files with Ruff.
+[group('Linters')]
+lint-python:
+    uv run --locked ruff check .
+
+# Check Python types with mypy.
+[group('Checks')]
+check-types:
+    uv run --locked mypy custom_components
+
+# Check Python and Nix formatting without modifying files.
+[group('Checks')]
+check-format:
+    uv run --locked ruff format --check .
+    git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.nix' | xargs -0 nixfmt --check
+
+# Validate flake outputs without building them.
+[group('Checks')]
+check-nix:
+    nix flake check --no-build
+
+# Validate an arbitrary commit message.
+[group('Commits')]
+lint-message message:
+    printf '%s\n' {{quote(message)}} | commitlint
+
+# Validate the latest commit message.
+[group('Commits')]
+lint-commit:
+    git log -1 --format=%B | commitlint
+
+# Validate commit messages in the range from exclusive to inclusive.
+[group('Commits')]
+lint-commits from to:
+    commitlint --from {{quote(from)}} --to {{quote(to)}}
+
+# Format Python files with Ruff.
+[group('Formatters')]
+format-python:
+    uv run --locked ruff format .
+
+# Format all Nix files.
+[group('Formatters')]
+format-nix:
+    git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.nix' | xargs -0 nixfmt
