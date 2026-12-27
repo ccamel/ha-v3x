@@ -21,6 +21,14 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "freeleech": {
+        "name": "Freeleech"
+      },
+      "global_freeleech": {
+        "name": "Freeleech général"
+      }
+    },
     "sensor": {
       "sharing_ratio": {
         "name": "Ratio de partage"
@@ -69,6 +77,12 @@
       },
       "invites_left": {
         "name": "Invitations restantes"
+      },
+      "freeleech_until": {
+        "name": "Fin du freeleech"
+      },
+      "global_freeleech_until": {
+        "name": "Fin du freeleech général"
       }
     }
   },

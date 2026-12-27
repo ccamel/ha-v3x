@@ -10,11 +10,22 @@ import probatio as vol
 import pytest
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.components.sensor import DATA_COMPONENT
-from homeassistant.const import CONF_API_KEY, CONF_URL, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    CONF_API_KEY,
+    CONF_URL,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.icon import async_get_icons
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import (
+    async_capture_events,
+    async_fire_time_changed,
+)
 
 import custom_components
 
@@ -53,6 +64,8 @@ MEASUREMENT_FIELDS = {
     "freeleech_tokens": "freeleechTokens",
     "invites_left": "invitesLeft",
 }
+BINARY_KEYS = ("freeleech", "global_freeleech")
+EXPIRATION_KEYS = ("freeleech_until", "global_freeleech_until")
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
 
@@ -83,8 +96,9 @@ async def create_account(
 
 def sensor_id(hass: HomeAssistant, account_id: str, key: str = "sharing_ratio") -> str:
     """Find an account sensor by its stable registry identity."""
+    platform = "binary_sensor" if key in BINARY_KEYS else "sensor"
     entity_id = er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, f"{account_id}_{key}"
+        platform, DOMAIN, f"{account_id}_{key}"
     )
     assert entity_id is not None  # noqa: S101
     return entity_id
@@ -121,8 +135,18 @@ async def test_success_identity_and_unload(
     keys = {item.translation_key for item in entries if item.domain == "sensor"}
     assert sensor_icons.keys() == keys  # noqa: S101
     defaults = {icon["default"] for icon in sensor_icons.values()}
-    assert len(defaults) == len(keys)  # noqa: S101
     assert all(icon.startswith("mdi:") for icon in defaults)  # noqa: S101
+    for key in EXPIRATION_KEYS:
+        assert sensor_icons[key]["default"] == "mdi:clock-end"  # noqa: S101
+    binary_icons = icons[DOMAIN]["binary_sensor"]
+    assert binary_icons["freeleech"]["state"] == {  # noqa: S101
+        STATE_ON: "mdi:gift-open",
+        STATE_OFF: "mdi:gift-outline",
+    }
+    assert binary_icons["global_freeleech"]["state"] == {  # noqa: S101
+        STATE_ON: "mdi:earth",
+        STATE_OFF: "mdi:earth-off",
+    }
     assert {key: sensor_icons[key]["default"] for key in MEASUREMENT_FIELDS} == {  # noqa: S101
         "level": "mdi:stairs-up",
         "xp": "mdi:star-outline",
@@ -329,6 +353,162 @@ async def test_progression_and_reward_sensors(
         assert state.state == str(payload[field])  # noqa: S101
         assert state.attributes["state_class"] == "measurement"  # noqa: S101
         assert state.attributes.get("unit_of_measurement") == units.get(key)  # noqa: S101
+
+
+@pytest.mark.parametrize(
+    ("language", "names"),
+    [
+        (
+            "en",
+            (
+                "Freeleech",
+                "Global freeleech",
+                "Freeleech expiration",
+                "Global freeleech expiration",
+            ),
+        ),
+        (
+            "fr",
+            (
+                "Freeleech",
+                "Freeleech général",
+                "Fin du freeleech",
+                "Fin du freeleech général",
+            ),
+        ),
+    ],
+)
+async def test_freeleech_entities(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    language: str,
+    names: tuple[str, ...],
+) -> None:
+    """Localized account entities preserve both expiration instants."""
+    hass.config.language = language
+    aioclient_mock.get(
+        PROFILE_URL,
+        json={
+            **PROFILE,
+            "freeleech": True,
+            "freeleechUntil": "2030-06-16T01:30:00.123+05:30",
+            "globalFreeleech": True,
+            "globalFreeleechUntil": "2030-06-15T14:00:00-04:00",
+        },
+    )
+    await create_account(hass)
+    registry = er.async_get(hass)
+    ratio = registry.async_get(sensor_id(hass, "account-1"))
+    assert ratio is not None  # noqa: S101
+    assert ratio.device_id is not None  # noqa: S101
+    keys = (*BINARY_KEYS, *EXPIRATION_KEYS)
+    for key, name in zip(keys, names, strict=True):
+        entity = registry.async_get(sensor_id(hass, "account-1", key))
+        assert entity is not None  # noqa: S101
+        assert entity.device_id == ratio.device_id  # noqa: S101
+        assert entity.original_name == name  # noqa: S101
+    instants = (
+        datetime(2030, 6, 15, 20, microsecond=123_000, tzinfo=UTC),
+        datetime(2030, 6, 15, 18, tzinfo=UTC),
+    )
+    for key, instant in zip(EXPIRATION_KEYS, instants, strict=True):
+        entity_id = sensor_id(hass, "account-1", key)
+        sensor = hass.data[DATA_COMPONENT].get_entity(entity_id)
+        assert sensor is not None  # noqa: S101
+        assert sensor.native_value == instant  # noqa: S101
+        state = hass.states.get(entity_id)
+        assert state is not None  # noqa: S101
+        assert state.attributes["device_class"] == "timestamp"  # noqa: S101
+        assert state.state == instant.isoformat(timespec="seconds")  # noqa: S101
+
+
+async def test_freeleech_transitions(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """One refresh updates independent statuses and nullable expirations."""
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    result = await create_account(hass)
+    entry: ConfigEntry[Any] = result["result"]
+    ids = [sensor_id(hass, "account-1", k) for k in (*BINARY_KEYS, *EXPIRATION_KEYS)]
+
+    def check_states(*expected: str) -> None:
+        for entity_id, value in zip(ids, expected, strict=True):
+            assert hass.states.is_state(entity_id, value)  # noqa: S101
+
+    async def refresh(**changes: object) -> None:
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(PROFILE_URL, json={**PROFILE, **changes})
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert aioclient_mock.call_count == 1  # noqa: S101
+
+    check_states(STATE_OFF, STATE_OFF, STATE_UNKNOWN, STATE_UNKNOWN)
+    personal_end = "2030-06-15T20:00:00+00:00"
+    global_end = "2030-06-15T18:00:00+00:00"
+    await refresh(freeleech=True, freeleechUntil=personal_end)
+    check_states(STATE_ON, STATE_OFF, personal_end, STATE_UNKNOWN)
+    await refresh(
+        freeleech=True,
+        freeleechUntil=personal_end,
+        globalFreeleech=True,
+        globalFreeleechUntil=global_end,
+    )
+    check_states(STATE_ON, STATE_ON, personal_end, global_end)
+    await refresh(
+        freeleech=True,
+        globalFreeleech=True,
+        globalFreeleechUntil="2030-06-15T18:00:00.000Z",
+    )
+    check_states(STATE_ON, STATE_ON, STATE_UNKNOWN, global_end)
+    await refresh(freeleech=True, freeleechUntil=global_end, globalFreeleech=True)
+    check_states(STATE_ON, STATE_ON, global_end, STATE_UNKNOWN)
+    await refresh(globalFreeleech=True, freeleechUntil=personal_end)
+    check_states(STATE_OFF, STATE_ON, personal_end, STATE_UNKNOWN)
+    await refresh()
+    check_states(STATE_OFF, STATE_OFF, STATE_UNKNOWN, STATE_UNKNOWN)
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, exc=aiohttp.ClientConnectionError("offline"))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    check_states(*(STATE_UNAVAILABLE for _ in ids))
+    await refresh(freeleech=True, globalFreeleech=True, globalFreeleechUntil=global_end)
+    check_states(STATE_ON, STATE_ON, STATE_UNKNOWN, global_end)
+
+
+async def test_freeleech_state_automation(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """An off-to-on automation fires separately for each freeleech period."""
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    result = await create_account(hass)
+    entry: ConfigEntry[Any] = result["result"]
+    ids = [sensor_id(hass, "account-1", key) for key in BINARY_KEYS]
+    events = async_capture_events(hass, "freeleech_started")
+    automation = {
+        "triggers": [
+            {"trigger": "state", "entity_id": ids, "from": STATE_OFF, "to": STATE_ON}
+        ],
+        "actions": [
+            {
+                "event": "freeleech_started",
+                "event_data": {"source": "{{ trigger.entity_id }}"},
+            }
+        ],
+    }
+    assert await async_setup_component(  # noqa: S101
+        hass, "automation", {"automation": [automation]}
+    )
+    await hass.async_block_till_done()
+    for global_active in (False, True):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(
+            PROFILE_URL,
+            json={**PROFILE, "freeleech": True, "globalFreeleech": global_active},
+        )
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+    assert [event.data["source"] for event in events] == ids  # noqa: S101
 
 
 async def test_maximum_level_at_setup(

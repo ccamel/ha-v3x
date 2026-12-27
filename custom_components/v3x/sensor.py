@@ -1,4 +1,4 @@
-"""Statistics for V3X accounts."""
+"""Statistics and freeleech expirations for V3X accounts."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -10,27 +10,26 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import UnitOfInformation, UnitOfTime
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .coordinator import V3xCoordinator
+from .entity import V3xEntity
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import datetime
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
     from .api import Profile
+    from .coordinator import V3xCoordinator
 
 
 @dataclass(frozen=True, kw_only=True)
 class V3xSensorDescription(SensorEntityDescription):
-    """Describe a statistic read directly from the account profile."""
+    """Describe a value read directly from the account profile."""
 
-    value_fn: Callable[[Profile], int | float | None]
+    value_fn: Callable[[Profile], int | float | datetime | None]
 
 
 def _transfer_description(
@@ -102,6 +101,18 @@ _SENSORS = (
     ),
     _measurement("freeleech_tokens", lambda profile: profile.freeleech_tokens),
     _measurement("invites_left", lambda profile: profile.invites_left),
+    V3xSensorDescription(
+        key="freeleech_until",
+        translation_key="freeleech_until",
+        value_fn=lambda profile: profile.freeleech_until,
+        device_class=SensorDeviceClass.TIMESTAMP,
+    ),
+    V3xSensorDescription(
+        key="global_freeleech_until",
+        translation_key="global_freeleech_until",
+        value_fn=lambda profile: profile.global_freeleech_until,
+        device_class=SensorDeviceClass.TIMESTAMP,
+    ),
 )
 
 
@@ -110,33 +121,18 @@ async def async_setup_entry(
     entry: ConfigEntry[V3xCoordinator],
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up all statistics from the account's coordinated profile."""
+    """Set up sensors from the account's coordinated profile."""
     async_add_entities(
         V3xSensor(entry.runtime_data, description) for description in _SENSORS
     )
 
 
-class V3xSensor(CoordinatorEntity[V3xCoordinator], SensorEntity):
-    """Expose one statistic on the account device."""
+class V3xSensor(V3xEntity, SensorEntity):
+    """Expose one profile value on the account device."""
 
-    _attr_has_entity_name = True
     entity_description: V3xSensorDescription
 
-    def __init__(
-        self, coordinator: V3xCoordinator, description: V3xSensorDescription
-    ) -> None:
-        """Bind the sensor to the stable account identifier."""
-        super().__init__(coordinator)
-        self.entity_description = description
-        account = coordinator.data
-        self._attr_unique_id = f"{account.id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, account.id)},
-            name=account.username,
-            manufacturer="V3X",
-        )
-
     @property
-    def native_value(self) -> int | float | None:
-        """Return the unrounded profile value, or None for an unknown state."""
+    def native_value(self) -> int | float | datetime | None:
+        """Return the profile value, or None for an unknown state."""
         return self.entity_description.value_fn(self.coordinator.data)

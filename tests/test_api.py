@@ -138,6 +138,19 @@ async def test_missing_profile_field(
         ({**PROFILE, "freeleechTokens": True}, "freeleechTokens"),
         ({**PROFILE, "invitesLeft": -1}, "invitesLeft"),
         ({**PROFILE, "invitesLeft": "2"}, "invitesLeft"),
+        ({**PROFILE, "freeleech": 1}, "freeleech"),
+        ({**PROFILE, "freeleech": None}, "freeleech"),
+        ({**PROFILE, "globalFreeleech": "false"}, "globalFreeleech"),
+        ({**PROFILE, "globalFreeleech": None}, "globalFreeleech"),
+        ({**PROFILE, "freeleechUntil": "2030-06-15T18:00:00"}, "freeleechUntil"),
+        ({**PROFILE, "freeleechUntil": 1_907_776_800}, "freeleechUntil"),
+        ({**PROFILE, "freeleechUntil": "1907776800"}, "freeleechUntil"),
+        ({**PROFILE, "globalFreeleechUntil": "invalid"}, "globalFreeleechUntil"),
+        ({**PROFILE, "globalFreeleechUntil": False}, "globalFreeleechUntil"),
+        (
+            {**PROFILE, "globalFreeleechUntil": "2030-06-15T18:00:00"},
+            "globalFreeleechUntil",
+        ),
     ],
 )
 async def test_invalid_profiles_identify_field(

@@ -19,4 +19,8 @@ PROFILE = {
     "pointsPerHour": 3.75,
     "freeleechTokens": 4,
     "invitesLeft": 2,
+    "freeleech": False,
+    "freeleechUntil": None,
+    "globalFreeleech": False,
+    "globalFreeleechUntil": None,
 }

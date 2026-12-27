@@ -1,5 +1,21 @@
 {
   "entity": {
+    "binary_sensor": {
+      "freeleech": {
+        "default": "mdi:gift-outline",
+        "state": {
+          "on": "mdi:gift-open",
+          "off": "mdi:gift-outline"
+        }
+      },
+      "global_freeleech": {
+        "default": "mdi:earth-off",
+        "state": {
+          "on": "mdi:earth",
+          "off": "mdi:earth-off"
+        }
+      }
+    },
     "sensor": {
       "sharing_ratio": {
         "default": "mdi:scale-balance"
@@ -48,6 +64,12 @@
       },
       "invites_left": {
         "default": "mdi:account-plus-outline"
+      },
+      "freeleech_until": {
+        "default": "mdi:clock-end"
+      },
+      "global_freeleech_until": {
+        "default": "mdi:clock-end"
       }
     }
   }

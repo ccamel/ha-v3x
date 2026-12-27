@@ -28,7 +28,7 @@ Open the repository in the Home Assistant Marketplace and select
 After installation, go to **Settings** > **Devices & services** and select
 **Add integration** to add V3X. Enter your API base URL and API key; the
 integration validates them against your account profile. Each account
-appears as one device with sixteen sensors that refresh together:
+appears as one device with sensors that refresh together:
 
 - **Sharing ratio** shows your current ratio.
 - **Uploads counted toward ratio** and **Downloads counted toward ratio**
@@ -50,6 +50,13 @@ appears as one device with sixteen sensors that refresh together:
   displays two decimal places by default but records the full rate.
 - **Freeleech tokens** and **Remaining invites** show how many tokens
   and invitations you have available.
+- **Freeleech** is on when personal or global freeleech applies to
+  your account. **Global freeleech** tracks the site-wide period.
+  Use either binary sensor turning on to trigger a notification.
+- **Freeleech expiration** and **Global freeleech expiration** show
+  when each period ends. Use a time trigger with a negative offset
+  for a reminder before expiration. If V3X provides no end time,
+  that timestamp shows **Unknown** even if the period is active.
 
 The polling interval defaults to 15 minutes and can be changed in the
 integration options for each account. Server rate limits may delay

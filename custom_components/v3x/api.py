@@ -8,7 +8,9 @@ from typing import Annotated
 
 import aiohttp
 from pydantic import (
+    AwareDatetime,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     FiniteFloat,
@@ -18,6 +20,14 @@ from pydantic import (
 
 _EPOCH_RESET_THRESHOLD = 1_000_000_000
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
+
+
+def _parse_expiration(value: object) -> object:
+    """Parse ISO 8601 strings before strict timezone-aware datetime validation."""
+    return datetime.fromisoformat(value) if isinstance(value, str) else value
+
+
+type _Expiration = Annotated[AwareDatetime, BeforeValidator(_parse_expiration)]
 
 
 class Profile(BaseModel):
@@ -43,6 +53,10 @@ class Profile(BaseModel):
     points_per_hour: int | FiniteFloat = Field(alias="pointsPerHour", ge=0)
     freeleech_tokens: NonNegativeInt = Field(alias="freeleechTokens")
     invites_left: NonNegativeInt = Field(alias="invitesLeft")
+    freeleech: bool
+    freeleech_until: _Expiration | None = Field(alias="freeleechUntil")
+    global_freeleech: bool = Field(alias="globalFreeleech")
+    global_freeleech_until: _Expiration | None = Field(alias="globalFreeleechUntil")
 
 
 class V3xError(Exception):
