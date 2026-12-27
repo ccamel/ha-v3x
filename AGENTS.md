@@ -61,22 +61,29 @@ Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.
 
 - Write in English, using the imperative mood.
 - Use a lowercase initial letter and no trailing punctuation.
-- Limit the subject to 72 characters.
+- Limit the header to 72 characters.
 - Prefer subject-only commits.
-- Apply the same subject conventions to pull request titles.
+- Apply the same conventions to pull request titles.
+- Validate commit messages with `just lint-message` before committing.
 
-Use a controlled vocabulary for scopes:
+Commit types drive semantic versioning and user-facing release notes.
+Choose the type according to the impact on Home Assistant users.
 
-- Product: `account`, `auth`, `config`, `sharing`, `progression`,
-  `rewards`, `health`, `freeleech`, `diagnostics`, `i18n`.
-- Engineering: `api`, `dev`, `deps`, `readme`, `agents`, `ci`, `repo`.
+- `feat` is reserved for new user-facing integration capabilities.
+- `fix` is reserved for corrections to user-facing integration behavior.
+- `perf` is reserved for integration runtime performance improvements.
+- `build` covers development environments, tooling and dependencies.
+- `ci` covers continuous integration and delivery automation.
+- `chore` covers repository maintenance.
 
-Always specify a scope. Choose the most specific applicable scope.
-Reserve `repo` for repository-wide changes.
+Development tooling, documentation, tests, refactoring and repository
+maintenance must never be classified as product features or fixes.
 
-Commit subjects contribute to user-facing release notes.
-Describe features and fixes in terms of observable behavior
-and user impact.
+Use a mandatory scope from the controlled vocabulary defined in
+the commitlint configuration.
+
+Describe user-facing changes in terms of observable behavior and
+user impact.
 
 Document breaking changes using a `BREAKING CHANGE:` footer
 explaining their consequences and required migration steps.
