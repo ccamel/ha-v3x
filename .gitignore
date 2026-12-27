@@ -1,17 +1,31 @@
-# artifacts
-__pycache__
-.pytest*
-*.egg-info
-*/build/*
-*/dist/*
+# Nix and direnv
+.direnv/
+result
+result-*
 
+# Python environments, build artifacts and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.uv_cache/
 
-# misc
+# Test results and coverage
 .coverage
-.vscode
+.coverage.*
 coverage.xml
-.ruff_cache
+htmlcov/
+junit*.xml
 
+# Editors and macOS
+.vscode/
+.DS_Store
 
 # Home Assistant configuration
 config/*

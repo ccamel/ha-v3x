@@ -1,0 +1,78 @@
+[project]
+name = "ha-v3x"
+version = "0.0.0"
+description = "Read-only V3X account observability for Home Assistant"
+requires-python = ">=3.14.2,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    { include-group = "lint" },
+    "colorlog==6.10.1",
+    # The test plugin pins Home Assistant and the pytest infrastructure together.
+    "homeassistant==2026.10.4",
+    "pytest-homeassistant-custom-component==0.13.375",
+    "pytest==9.0.3",
+    "pytest-cov==7.1.0",
+    "mypy==2.5.0",
+]
+lint = ["ruff==0.17.8"]
+
+[tool.uv]
+package = false
+python-downloads = "never"
+# Match HA's Bluetooth manifest: newer habluetooth removes APIs used by test fixtures.
+constraint-dependencies = ["habluetooth==7.1.2"]
+environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+required-environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "ANN401", # Home Assistant APIs expose dynamically typed data.
+    "D203",   # Incompatible docstring conventions.
+    "D212",   # Preserve Home Assistant's multi-line docstring convention.
+    "COM812", # Handled by the formatter.
+    "ISC001", # Handled by the formatter.
+]
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false
+
+[tool.ruff.lint.pyupgrade]
+keep-runtime-typing = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 25
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+# Check this integration, not the implementation of its typed dependencies.
+follow_imports = "silent"
+namespace_packages = true
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-config --strict-markers --disable-socket --allow-unix-socket"
+asyncio_mode = "auto"
+asyncio_debug = true
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["custom_components"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
