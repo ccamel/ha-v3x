@@ -11,6 +11,7 @@ dev = [
     "colorlog==6.10.1",
     # The test plugin pins Home Assistant and the pytest infrastructure together.
     "homeassistant==2026.10.4",
+    "pydantic==2.13.5",
     "pytest-homeassistant-custom-component==0.13.375",
     "pytest==9.0.3",
     "pytest-cov==7.1.0",

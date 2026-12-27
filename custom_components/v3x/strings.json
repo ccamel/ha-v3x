@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to V3X",
+        "description": "Enter the URL of your V3X instance and your API key.",
+        "data": {
+          "url": "URL",
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The API key is invalid.",
+      "cannot_connect": "Unable to connect to V3X.",
+      "invalid_response": "V3X returned an invalid response.",
+      "rate_limited": "V3X is limiting requests. Try again later."
+    },
+    "abort": {
+      "already_configured": "This V3X account is already configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "sharing_ratio": {
+        "name": "Sharing ratio"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling settings",
+        "data": {
+          "scan_interval": "Polling interval (minutes)"
+        },
+        "data_description": {
+          "scan_interval": "Choose an interval from 5 to 1440 minutes."
+        }
+      }
+    }
+  }
+}

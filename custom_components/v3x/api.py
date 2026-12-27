@@ -1,0 +1,144 @@
+"""Asynchronous client for the V3X account API."""
+
+import math
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from http import HTTPStatus
+from typing import Annotated
+
+import aiohttp
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+_EPOCH_RESET_THRESHOLD = 1_000_000_000
+_REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
+
+
+class Profile(BaseModel):
+    """The validated account fields used by the integration."""
+
+    model_config = ConfigDict(frozen=True, strict=True, extra="ignore")
+
+    id: Annotated[str, Field(min_length=1)]
+    username: Annotated[str, Field(min_length=1)]
+    ratio: Annotated[float, Field(allow_inf_nan=False)] | None
+
+
+class V3xError(Exception):
+    """Base class for API errors."""
+
+
+class V3xAuthError(V3xError):
+    """The API rejected the credentials."""
+
+
+class V3xConnectionError(V3xError):
+    """The API could not be reached."""
+
+
+class V3xResponseError(V3xError):
+    """The API returned an invalid or unexpected response."""
+
+
+class V3xRateLimitError(V3xError):
+    """The server has requested that requests be deferred."""
+
+    def __init__(self, retry_after: float) -> None:
+        """Store the remaining delay in seconds."""
+        message = "V3X API rate limit reached"
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def _retry_after_seconds(value: str | None) -> float:
+    """Parse a Retry-After header, falling back to one minute."""
+    if value is not None:
+        try:
+            seconds = float(value)
+        except ValueError:
+            try:
+                date = parsedate_to_datetime(value)
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=UTC)
+                seconds = (date - datetime.now(UTC)).total_seconds()
+            except TypeError, ValueError, OverflowError:
+                return 60.0
+        if math.isfinite(seconds):
+            return max(0.0, seconds)
+    return 60.0
+
+
+def _rate_limit_delay(retry_after: str | None, reset: str | None) -> float:
+    """
+    Parse rate-limit headers, preferring Retry-After.
+
+    Following the upstream D3X client, reset values above one billion are
+    Unix timestamps; smaller values are delays in seconds.
+    """
+    if retry_after is not None or reset is None:
+        return _retry_after_seconds(retry_after)
+    try:
+        seconds = float(reset)
+    except ValueError:
+        return 60.0
+    if not math.isfinite(seconds):
+        return 60.0
+    if seconds > _EPOCH_RESET_THRESHOLD:
+        seconds -= datetime.now(UTC).timestamp()
+    return max(0.0, seconds) + 1.0
+
+
+def _parse_profile(data: object) -> Profile:
+    """Validate the profile without exposing response values in errors."""
+    try:
+        return Profile.model_validate(data)
+    except ValidationError as err:
+        details = "; ".join(
+            f"{'.'.join(str(part) for part in error['loc']) or 'profile'}: "
+            f"{error['type']}"
+            for error in err.errors(include_url=False, include_input=False)
+        )
+        message = f"Invalid profile: {details}"
+        raise V3xResponseError(message) from None
+
+
+class V3xClient:
+    """Fetch account information using Home Assistant's shared session."""
+
+    def __init__(
+        self, session: aiohttp.ClientSession, base_url: str, api_key: str
+    ) -> None:
+        """Initialize the client."""
+        self._session = session
+        self._url = f"{base_url.rstrip('/')}/api/me"
+        self._headers = {"Authorization": f"Bearer {api_key}"}
+
+    async def async_get_profile(self) -> Profile:
+        """Fetch and validate the authenticated account's profile."""
+        try:
+            async with self._session.get(
+                self._url,
+                headers=self._headers,
+                timeout=_REQUEST_TIMEOUT,
+                allow_redirects=False,
+            ) as response:
+                if response.status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+                    message = "V3X API rejected credentials"
+                    raise V3xAuthError(message)
+                if response.status == HTTPStatus.TOO_MANY_REQUESTS:
+                    delay = _rate_limit_delay(
+                        response.headers.get("Retry-After"),
+                        response.headers.get("X-RateLimit-Reset"),
+                    )
+                    raise V3xRateLimitError(delay)
+                if response.status != HTTPStatus.OK:
+                    message = f"Unexpected V3X API status: {response.status}"
+                    raise V3xResponseError(message)
+                try:
+                    data: object = await response.json()
+                except (aiohttp.ContentTypeError, ValueError) as err:
+                    message = "Invalid profile JSON or content type"
+                    raise V3xResponseError(message) from err
+        except (aiohttp.ClientError, TimeoutError) as err:
+            message = "Could not connect to V3X API"
+            raise V3xConnectionError(message) from err
+        return _parse_profile(data)

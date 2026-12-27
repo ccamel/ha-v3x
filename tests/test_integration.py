@@ -30,6 +30,6 @@ async def test_discovery_and_setup(hass: HomeAssistant) -> None:
 
     assert integration.domain == "v3x"  # noqa: S101
     assert str(integration.version) == "0.1.0"  # noqa: S101
-    assert integration.requirements == []  # noqa: S101
+    assert integration.requirements == ["pydantic==2.13.5"]  # noqa: S101
     assert await async_setup_component(hass, "v3x", {})  # noqa: S101
     assert "v3x" in hass.config.components  # noqa: S101

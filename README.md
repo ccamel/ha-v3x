@@ -12,6 +12,17 @@ Home Assistant dashboards and automations.
 > This integration is under active development and is not yet
 > available for installation.
 
+## Configuration
+
+Add V3X through Home Assistant's integrations interface. Enter your
+API base URL and API key; the integration validates them against your
+account profile. Each account appears as a device with a sharing ratio
+sensor.
+
+The polling interval defaults to 15 minutes and can be changed in the
+integration options for each account. Server rate limits may delay
+updates.
+
 ## Privacy & Trust
 
 This integration is designed around three principles:

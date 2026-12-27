@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Se connecter à V3X",
+        "description": "Saisissez l’URL de votre instance V3X et votre clé API.",
+        "data": {
+          "url": "URL",
+          "api_key": "Clé API"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "La clé API est invalide.",
+      "cannot_connect": "Impossible de se connecter à V3X.",
+      "invalid_response": "V3X a renvoyé une réponse invalide.",
+      "rate_limited": "V3X limite les requêtes. Réessayez plus tard."
+    },
+    "abort": {
+      "already_configured": "Ce compte V3X est déjà configuré."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "sharing_ratio": {
+        "name": "Ratio de partage"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Paramètres d’interrogation",
+        "data": {
+          "scan_interval": "Intervalle d’interrogation (minutes)"
+        },
+        "data_description": {
+          "scan_interval": "Choisissez un intervalle de 5 à 1440 minutes."
+        }
+      }
+    }
+  }
+}
