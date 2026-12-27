@@ -1,0 +1,10 @@
+{
+  "domain": "v3x",
+  "name": "V3X",
+  "codeowners": ["@ccamel"],
+  "documentation": "https://github.com/ccamel/ha-v3x",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/ccamel/ha-v3x/issues",
+  "version": "0.1.0"
+}

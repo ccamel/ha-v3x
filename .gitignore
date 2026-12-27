@@ -27,6 +27,5 @@ junit*.xml
 .vscode/
 .DS_Store
 
-# Home Assistant configuration
-config/*
-!config/configuration.yaml
+# Local Home Assistant configuration
+config/
