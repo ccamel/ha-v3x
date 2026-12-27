@@ -12,12 +12,23 @@ Home Assistant dashboards and automations.
 > This integration is under active development and is not yet
 > available for installation.
 
+<!-- ha-marketplace:exclude-start -->
+
+## Installation
+
+Open the repository in the Home Assistant Marketplace and select
+**Install**.
+
+[![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ccamel&repository=ha-v3x&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
+
 ## Configuration
 
-Add V3X through Home Assistant's integrations interface. Enter your
-API base URL and API key; the integration validates them against your
-account profile. Each account appears as a device with a sharing ratio
-sensor.
+After installation, go to **Settings** > **Devices & services** and select
+**Add integration** to add V3X. Enter your API base URL and API key; the
+integration validates them against your account profile. Each account
+appears as a device with a sharing ratio sensor.
 
 The polling interval defaults to 15 minutes and can be changed in the
 integration options for each account. Server rate limits may delay
