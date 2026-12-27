@@ -43,6 +43,12 @@ ACTIVITY_FIELDS = {
     "leeching": "leeching",
     "seed_time": "seedTimeSeconds",
 }
+PROGRESSION_FIELDS = {
+    "level": "level",
+    "xp": "xp",
+    "next_level_xp": "nextLevelXp",
+    "prestige": "prestige",
+}
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
 
@@ -113,6 +119,12 @@ async def test_success_identity_and_unload(
     defaults = {icon["default"] for icon in sensor_icons.values()}
     assert len(defaults) == len(keys)  # noqa: S101
     assert all(icon.startswith("mdi:") for icon in defaults)  # noqa: S101
+    assert {key: sensor_icons[key]["default"] for key in PROGRESSION_FIELDS} == {  # noqa: S101
+        "level": "mdi:stairs-up",
+        "xp": "mdi:star-outline",
+        "next_level_xp": "mdi:star-plus-outline",
+        "prestige": "mdi:trophy-outline",
+    }
 
     assert await hass.config_entries.async_unload(entry.entry_id)  # noqa: S101
     await hass.async_block_till_done()
@@ -233,6 +245,46 @@ async def test_sharing_activity_sensors(
 
 
 @pytest.mark.parametrize(
+    ("language", "names"),
+    [
+        ("en", ("Level", "Experience", "Next level experience", "Prestige")),
+        ("fr", ("Niveau", "Expérience", "Expérience du niveau suivant", "Prestige")),
+    ],
+)
+async def test_progression_sensors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    language: str,
+    names: tuple[str, ...],
+) -> None:
+    """Progression is reported as independent integer measurements on the account."""
+    hass.config.language = language
+    payload = {**PROFILE, "xp": 2**53 + 1, "nextLevelXp": 0}
+    aioclient_mock.get(PROFILE_URL, json=payload)
+    await create_account(hass)
+    registry = er.async_get(hass)
+    ratio = registry.async_get(sensor_id(hass, "account-1"))
+    assert ratio is not None  # noqa: S101
+    assert ratio.device_id is not None  # noqa: S101
+    for (key, field), name in zip(PROGRESSION_FIELDS.items(), names, strict=True):
+        entity_id = sensor_id(hass, "account-1", key)
+        entity = registry.async_get(entity_id)
+        assert entity is not None  # noqa: S101
+        assert entity.device_id == ratio.device_id  # noqa: S101
+        assert entity.original_name == name  # noqa: S101
+        sensor = hass.data[DATA_COMPONENT].get_entity(entity_id)
+        assert sensor is not None  # noqa: S101
+        assert type(sensor.native_value) is int  # noqa: S101
+        assert sensor.suggested_display_precision == 0  # noqa: S101
+        state = hass.states.get(entity_id)
+        assert state is not None  # noqa: S101
+        assert state.state == str(payload[field])  # noqa: S101
+        assert state.attributes["state_class"] == "measurement"  # noqa: S101
+        unit = "XP" if key in {"xp", "next_level_xp"} else None
+        assert state.attributes.get("unit_of_measurement") == unit  # noqa: S101
+
+
+@pytest.mark.parametrize(
     ("response", "expected"),
     [
         ({"status": 401}, "invalid_auth"),
@@ -280,6 +332,7 @@ async def test_duplicate_across_urls_and_multiple_accounts(
             "ratio": 3,
             **dict.fromkeys(TRANSFER_FIELDS.values(), 0),
             **dict.fromkeys(ACTIVITY_FIELDS.values(), 0),
+            **dict.fromkeys(PROGRESSION_FIELDS.values(), 0),
         },
     )
     second = await create_account(hass, third_url, "bob-secret")
@@ -288,7 +341,7 @@ async def test_duplicate_across_urls_and_multiple_accounts(
     assert len(hass.config_entries.async_entries(DOMAIN)) == expected_accounts  # noqa: S101
     assert hass.states.get(sensor_id(hass, "account-1")).state == "1.25"  # type: ignore[union-attr]  # noqa: S101
     assert hass.states.get(sensor_id(hass, "account-2")).state == "3.0"  # type: ignore[union-attr]  # noqa: S101
-    for key in (*TRANSFER_FIELDS, *ACTIVITY_FIELDS):
+    for key in (*TRANSFER_FIELDS, *ACTIVITY_FIELDS, *PROGRESSION_FIELDS):
         alice = hass.states.get(sensor_id(hass, "account-1", key))
         bob = hass.states.get(sensor_id(hass, "account-2", key))
         assert alice is not None  # noqa: S101
@@ -380,8 +433,17 @@ async def test_scan_interval_options(
     )
 
 
+@pytest.mark.parametrize(
+    "progression",
+    [
+        {"level": 4, "xp": 20_000, "nextLevelXp": 210_000, "prestige": 2},
+        {"level": 2, "xp": 500, "nextLevelXp": 100, "prestige": 0},
+    ],
+)
 async def test_periodic_refresh(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    progression: dict[str, int],
 ) -> None:
     """The coordinator polls after its configured interval, not before."""
     aioclient_mock.get(PROFILE_URL, json=PROFILE)
@@ -398,6 +460,7 @@ async def test_periodic_refresh(
         "seeding": 0,
         "leeching": 5,
         "seedTimeSeconds": 12_345_679,
+        **progression,
     }
     aioclient_mock.get(PROFILE_URL, json=updated)
     now = datetime.now(UTC)
@@ -413,7 +476,7 @@ async def test_periodic_refresh(
         state = hass.states.get(sensor_id(hass, "account-1", key))
         assert state is not None  # noqa: S101
         assert float(state.state) == updated[field] / 2**30  # noqa: S101
-    for key, field in ACTIVITY_FIELDS.items():
+    for key, field in (ACTIVITY_FIELDS | PROGRESSION_FIELDS).items():
         state = hass.states.get(sensor_id(hass, "account-1", key))
         assert state is not None  # noqa: S101
         if key == "seed_time":

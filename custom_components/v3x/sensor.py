@@ -1,4 +1,4 @@
-"""Sharing statistics for V3X accounts."""
+"""Statistics for V3X accounts."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -51,6 +51,20 @@ def _transfer_description(
     )
 
 
+def _integer_measurement(
+    key: str, value_fn: Callable[[Profile], int], *, unit: str | None = None
+) -> V3xSensorDescription:
+    """Describe a whole-number snapshot of the account."""
+    return V3xSensorDescription(
+        key=key,
+        translation_key=key,
+        value_fn=value_fn,
+        native_unit_of_measurement=unit,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+    )
+
+
 _SENSORS = (
     V3xSensorDescription(
         key="sharing_ratio",
@@ -65,20 +79,8 @@ _SENSORS = (
     _transfer_description(
         "buffer", lambda profile: profile.buffer, SensorStateClass.MEASUREMENT
     ),
-    V3xSensorDescription(
-        key="seeding",
-        translation_key="seeding",
-        value_fn=lambda profile: profile.seeding,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-    ),
-    V3xSensorDescription(
-        key="leeching",
-        translation_key="leeching",
-        value_fn=lambda profile: profile.leeching,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-    ),
+    _integer_measurement("seeding", lambda profile: profile.seeding),
+    _integer_measurement("leeching", lambda profile: profile.leeching),
     V3xSensorDescription(
         key="seed_time",
         translation_key="seed_time",
@@ -89,6 +91,12 @@ _SENSORS = (
         suggested_display_precision=2,
         state_class=SensorStateClass.TOTAL,
     ),
+    _integer_measurement("level", lambda profile: profile.level),
+    _integer_measurement("xp", lambda profile: profile.xp, unit="XP"),
+    _integer_measurement(
+        "next_level_xp", lambda profile: profile.next_level_xp, unit="XP"
+    ),
+    _integer_measurement("prestige", lambda profile: profile.prestige),
 )
 
 

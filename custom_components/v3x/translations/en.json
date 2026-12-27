@@ -45,6 +45,18 @@
       },
       "seed_time": {
         "name": "Seed time"
+      },
+      "level": {
+        "name": "Level"
+      },
+      "xp": {
+        "name": "Experience"
+      },
+      "next_level_xp": {
+        "name": "Next level experience"
+      },
+      "prestige": {
+        "name": "Prestige"
       }
     }
   },

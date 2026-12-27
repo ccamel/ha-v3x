@@ -45,6 +45,18 @@
       },
       "seed_time": {
         "name": "Temps de partage"
+      },
+      "level": {
+        "name": "Niveau"
+      },
+      "xp": {
+        "name": "Expérience"
+      },
+      "next_level_xp": {
+        "name": "Expérience du niveau suivant"
+      },
+      "prestige": {
+        "name": "Prestige"
       }
     }
   },

@@ -28,7 +28,7 @@ Open the repository in the Home Assistant Marketplace and select
 After installation, go to **Settings** > **Devices & services** and select
 **Add integration** to add V3X. Enter your API base URL and API key; the
 integration validates them against your account profile. Each account
-appears as one device with eight sensors that refresh together:
+appears as one device with twelve sensors that refresh together:
 
 - **Sharing ratio** shows your current ratio.
 - **Uploaded**, **Downloaded** and **Real downloaded** track cumulative
@@ -38,6 +38,8 @@ appears as one device with eight sensors that refresh together:
   seeding and downloading, respectively.
 - **Seed time** tracks cumulative seeding time in seconds. Home Assistant
   displays it in days to two decimal places by default.
+- **Level**, **Experience** (XP), **Next level experience** (XP) and
+  **Prestige** show the values reported by V3X, including decreases.
 
 The polling interval defaults to 15 minutes and can be changed in the
 integration options for each account. Server rate limits may delay

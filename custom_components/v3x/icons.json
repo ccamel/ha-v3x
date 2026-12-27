@@ -24,6 +24,18 @@
       },
       "seed_time": {
         "default": "mdi:timer-outline"
+      },
+      "level": {
+        "default": "mdi:stairs-up"
+      },
+      "xp": {
+        "default": "mdi:star-outline"
+      },
+      "next_level_xp": {
+        "default": "mdi:star-plus-outline"
+      },
+      "prestige": {
+        "default": "mdi:trophy-outline"
       }
     }
   }

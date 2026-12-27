@@ -105,6 +105,14 @@ async def test_missing_profile_field(
         ({**PROFILE, "leeching": "2"}, "leeching"),
         ({**PROFILE, "seedTimeSeconds": 1.0}, "seedTimeSeconds"),
         ({**PROFILE, "seedTimeSeconds": None}, "seedTimeSeconds"),
+        ({**PROFILE, "level": -1}, "level"),
+        ({**PROFILE, "xp": -1}, "xp"),
+        ({**PROFILE, "nextLevelXp": -1}, "nextLevelXp"),
+        ({**PROFILE, "prestige": -1}, "prestige"),
+        ({**PROFILE, "level": True}, "level"),
+        ({**PROFILE, "xp": "2"}, "xp"),
+        ({**PROFILE, "nextLevelXp": 1.0}, "nextLevelXp"),
+        ({**PROFILE, "prestige": None}, "prestige"),
     ],
 )
 async def test_invalid_profiles_identify_field(

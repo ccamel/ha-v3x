@@ -28,6 +28,10 @@ class Profile(BaseModel):
     seeding: NonNegativeInt
     leeching: NonNegativeInt
     seed_time_seconds: NonNegativeInt = Field(alias="seedTimeSeconds")
+    level: NonNegativeInt
+    xp: NonNegativeInt
+    next_level_xp: NonNegativeInt = Field(alias="nextLevelXp")
+    prestige: NonNegativeInt
 
 
 class V3xError(Exception):

@@ -11,4 +11,8 @@ PROFILE = {
     "seeding": 8,
     "leeching": 1,
     "seedTimeSeconds": 864_000,
+    "level": 5,
+    "xp": 2_500,
+    "nextLevelXp": 5_000,
+    "prestige": 2,
 }
