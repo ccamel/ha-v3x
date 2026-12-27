@@ -1,3 +1,40 @@
+const productScopes = {
+  account: "Account information and profile",
+  auth: "Authentication and credential management",
+  config: "Integration configuration",
+  sharing: "Sharing statistics and ratio",
+  progression: "Experience, levels and prestige",
+  rewards: "Points, tokens and invitations",
+  health: "Account warnings and restrictions",
+  freeleech: "Freeleech status and expiration",
+  diagnostics: "Integration diagnostics",
+  i18n: "Localization",
+};
+
+const engineeringScopes = {
+  api: "Internal API client and contract implementation",
+  dev: "Development environment, tooling and contributor experience",
+  deps: "Dependency management and version updates",
+  readme: "Project presentation and README",
+  agents: "AI agent instructions and skills",
+  workflow: "Continuous integration and delivery automation",
+  repo: "Repository administration, licensing and metadata",
+};
+
+const scopes = {
+  ...productScopes,
+  ...engineeringScopes,
+};
+
+const allowedScopes = {
+  feat: Object.keys(productScopes),
+  fix: Object.keys(productScopes),
+  perf: Object.keys(productScopes),
+  build: ["dev", "deps"],
+  ci: ["workflow"],
+  chore: ["repo"],
+};
+
 module.exports = {
   extends: ["@commitlint/config-conventional"],
   defaultIgnores: false,
@@ -8,8 +45,8 @@ module.exports = {
         "scope must be a single scope",
       ],
       "type-scope": ({ type, scope }) => [
-        !(type === "feat" && ["dev", "agents", "readme"].includes(scope))
-          && !(type === "fix" && ["ci", "dev"].includes(scope)),
+        !Object.hasOwn(allowedScopes, type)
+          || allowedScopes[type].includes(scope),
         `${type}(${scope}) is not an allowed type/scope combination`,
       ],
     },
@@ -19,11 +56,7 @@ module.exports = {
     "type-scope": [2, "always"],
     "header-max-length": [2, "always", 72],
     "scope-empty": [2, "never"],
-    "scope-enum": [2, "always", [
-      "account", "auth", "config", "sharing", "progression", "rewards",
-      "health", "freeleech", "diagnostics", "i18n", "api", "dev", "deps",
-      "readme", "agents", "ci", "repo",
-    ]],
+    "scope-enum": [2, "always", Object.keys(scopes)],
     "subject-case": [2, "never", ["sentence-case", "start-case", "pascal-case", "upper-case"]],
   },
 };

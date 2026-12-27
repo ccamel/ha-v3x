@@ -79,8 +79,10 @@ Choose the type according to the impact on Home Assistant users.
 Development tooling, documentation, tests, refactoring and repository
 maintenance must never be classified as product features or fixes.
 
-Use a mandatory scope from the controlled vocabulary defined in
-the commitlint configuration.
+- Select the most specific scope according to its declared
+  responsibility in [commitlint.config.cjs](commitlint.config.cjs).
+  The commitlint configuration is the authoritative source for
+  scope definitions and permitted type/scope combinations.
 
 Describe user-facing changes in terms of observable behavior and
 user impact.
