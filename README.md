@@ -6,6 +6,13 @@ upon, to make more awesome stuff.
 
 HAVE FUN! 😎
 
+## Development
+
+Use the reproducible Nix, direnv and uv environment documented in
+[CONTRIBUTING.md](CONTRIBUTING.md). It covers setup, dependency synchronization,
+quality checks and known inherited template limitations. The devcontainer and
+pip-based workflows remain available as legacy paths.
+
 ## Why?
 
 This is simple, by having custom_components look (README + structure) the same
@@ -28,9 +35,11 @@ File | Purpose | Documentation
 `CONTRIBUTING.md` | Guidelines on how to contribute. | [Documentation](https://help.github.com/en/github/building-a-strong-community/setting-guidelines-for-repository-contributors)
 `LICENSE` | The license file for the project. | [Documentation](https://help.github.com/en/github/creating-cloning-and-archiving-repositories/licensing-a-repository)
 `README.md` | The file you are reading now, should contain info about the integration, installation and configuration instructions. | [Documentation](https://help.github.com/en/github/writing-on-github/basic-writing-and-formatting-syntax)
-`requirements_dev.txt` | Python packages used for development/testing this integration (also installs lint tooling via `requirements_lint.txt`). | [Documentation](https://pip.pypa.io/en/stable/user_guide/#requirements-files)
-`requirements_lint.txt` | Python packages used to lint this integration (installed by the Lint CI job). | [Documentation](https://pip.pypa.io/en/stable/user_guide/#requirements-files)
-`requirements_common.txt` | Python packages common to CI and local dev, installed first so any pip upgrade completes before other dependencies (e.g. a modern pip). | [Documentation](https://pip.pypa.io/en/stable/user_guide/#requirements-files)
+`flake.nix`, `flake.lock`, `.envrc` | Pinned system tools and automatic development shell activation. | [Development setup](CONTRIBUTING.md)
+`pyproject.toml`, `uv.lock` | Python dependency groups, tool configuration and locked dependencies. | [Development commands](CONTRIBUTING.md#development-commands)
+`requirements_dev.txt` | Generated pip export of the uv development group for legacy scripts and the devcontainer. | [Dependency updates](CONTRIBUTING.md#dependency-decisions-and-updates)
+`requirements_lint.txt` | Generated pip export of the uv lint group for the inherited Lint CI job. | [Dependency updates](CONTRIBUTING.md#dependency-decisions-and-updates)
+`requirements_common.txt` | Legacy pip bootstrap retained for existing scripts and CI. | [Documentation](https://pip.pypa.io/en/stable/user_guide/#requirements-files)
 
 ## Dependency updates
 
@@ -45,7 +54,7 @@ This template ships with configuration for **two** dependency update tools. Pick
 ## How?
 
 1. Create a new repository in GitHub, using this repository as a template by clicking the "Use this template" button in the GitHub UI.
-1. Open your new repository in Visual Studio Code devcontainer (Preferably with the "`Dev Containers: Clone Repository in Named Container Volume...`" option).
+1. Set up the development environment using [CONTRIBUTING.md](CONTRIBUTING.md).
 1. Rename all instances of the `integration_blueprint` to `custom_components/<your_integration_domain>` (e.g. `custom_components/awesome_integration`).
 1. Rename all instances of the `Integration Blueprint` to `<Your Integration Name>` (e.g. `Awesome Integration`).
 1. Run the `scripts/develop` to start HA and test out your new integration.
