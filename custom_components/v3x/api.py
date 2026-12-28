@@ -3,6 +3,7 @@
 import math
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from enum import StrEnum
 from http import HTTPStatus
 from typing import Annotated
 
@@ -20,6 +21,7 @@ from pydantic import (
 
 _EPOCH_RESET_THRESHOLD = 1_000_000_000
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
+_PROFILE_CONFIG = ConfigDict(frozen=True, strict=True, extra="ignore")
 
 
 def _parse_expiration(value: object) -> object:
@@ -30,10 +32,38 @@ def _parse_expiration(value: object) -> object:
 type _Expiration = Annotated[AwareDatetime, BeforeValidator(_parse_expiration)]
 
 
+class RatioStatus(StrEnum):
+    """Ratio statuses reported by V3X."""
+
+    OK = "ok"
+    WARN = "warn"
+    LIMITED = "limited"
+
+
+def _parse_ratio_status(value: object) -> RatioStatus | None:
+    """Keep an unfamiliar status from invalidating the entire profile."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return RatioStatus(value)
+    except ValueError:
+        return None
+
+
+class RatioFloor(BaseModel):
+    """Server-provided ratio thresholds and independent account status."""
+
+    model_config = _PROFILE_CONFIG
+
+    floor: int | FiniteFloat = Field(ge=0)
+    warn_at: int | FiniteFloat = Field(alias="warnAt", ge=0)
+    level: Annotated[RatioStatus | None, BeforeValidator(_parse_ratio_status)]
+
+
 class Profile(BaseModel):
     """The validated account fields used by the integration."""
 
-    model_config = ConfigDict(frozen=True, strict=True, extra="ignore")
+    model_config = _PROFILE_CONFIG
 
     id: Annotated[str, Field(min_length=1)]
     username: Annotated[str, Field(min_length=1)]
@@ -57,6 +87,11 @@ class Profile(BaseModel):
     freeleech_until: _Expiration | None = Field(alias="freeleechUntil")
     global_freeleech: bool = Field(alias="globalFreeleech")
     global_freeleech_until: _Expiration | None = Field(alias="globalFreeleechUntil")
+    ratio_floor: RatioFloor = Field(alias="ratioFloor")
+    warnings: NonNegativeInt
+    hit_and_run: NonNegativeInt = Field(alias="hitAndRun")
+    hit_and_run_max: NonNegativeInt = Field(alias="hitAndRunMax")
+    hit_and_run_exempt: bool = Field(alias="hitAndRunExempt")
 
 
 class V3xError(Exception):

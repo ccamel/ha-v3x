@@ -147,6 +147,15 @@ async def test_missing_profile_field(
         ({**PROFILE, "freeleechUntil": "1907776800"}, "freeleechUntil"),
         ({**PROFILE, "globalFreeleechUntil": "invalid"}, "globalFreeleechUntil"),
         ({**PROFILE, "globalFreeleechUntil": False}, "globalFreeleechUntil"),
+        ({**PROFILE, "ratioFloor": None}, "ratioFloor"),
+        ({**PROFILE, "warnings": -1}, "warnings"),
+        ({**PROFILE, "warnings": True}, "warnings"),
+        ({**PROFILE, "hitAndRun": -1}, "hitAndRun"),
+        ({**PROFILE, "hitAndRun": 1.5}, "hitAndRun"),
+        ({**PROFILE, "hitAndRunMax": -1}, "hitAndRunMax"),
+        ({**PROFILE, "hitAndRunMax": "3"}, "hitAndRunMax"),
+        ({**PROFILE, "hitAndRunExempt": 0}, "hitAndRunExempt"),
+        ({**PROFILE, "hitAndRunExempt": "false"}, "hitAndRunExempt"),
         (
             {**PROFILE, "globalFreeleechUntil": "2030-06-15T18:00:00"},
             "globalFreeleechUntil",
@@ -163,6 +172,17 @@ async def test_invalid_profiles_identify_field(
     aioclient_mock.get(PROFILE_URL, json=payload)
     with pytest.raises(V3xResponseError, match=field):
         await client(hass).async_get_profile()
+
+
+@pytest.mark.parametrize("field", ["floor", "warnAt"])
+@pytest.mark.parametrize(
+    "value", [-1, -0.1, True, "0.5", None, float("inf"), float("nan")]
+)
+def test_invalid_ratio_threshold(field: str, value: object) -> None:
+    """Reject invalid thresholds even when the server reports a healthy account."""
+    thresholds = {**PROFILE["ratioFloor"], field: value}
+    with pytest.raises(ValidationError, match=rf"ratioFloor\.{field}"):
+        Profile.model_validate({**PROFILE, "ratioFloor": thresholds})
 
 
 @pytest.mark.parametrize("field", ["ratio", "pointsPerHour"])

@@ -31,6 +31,14 @@ integration validates them against your account profile. Each account
 appears as one device with sensors that refresh together:
 
 - **Sharing ratio** shows your current ratio.
+- **Minimum ratio** and **Ratio warning threshold** show the limits
+  V3X sets for your account. **Ratio status** reports V3X's assessment
+  rather than comparing those limits locally. Use `warn` (Warning) or
+  `limited` (Limited) to trigger a notification and `ok` (Healthy) for
+  recovery. An unrecognized status leaves only this sensor **Unknown**.
+- **Active warnings** and **Unresolved hit and runs** show current counts.
+  **Hit and run limit** is the blocking threshold. **Hit and run exemption**
+  is on when V3X reports that your account is exempt.
 - **Uploads counted toward ratio** and **Downloads counted toward ratio**
   show the volumes V3X uses for your sharing ratio.
   **Actual downloads (including freeleech)** shows all downloaded data,

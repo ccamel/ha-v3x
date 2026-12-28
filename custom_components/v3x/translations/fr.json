@@ -27,6 +27,9 @@
       },
       "global_freeleech": {
         "name": "Freeleech général"
+      },
+      "hit_and_run_exempt": {
+        "name": "Exemption de hit and run"
       }
     },
     "sensor": {
@@ -83,6 +86,29 @@
       },
       "global_freeleech_until": {
         "name": "Fin du freeleech général"
+      },
+      "ratio_floor": {
+        "name": "Ratio minimum"
+      },
+      "ratio_warning": {
+        "name": "Seuil d'alerte du ratio"
+      },
+      "ratio_status": {
+        "name": "État du ratio",
+        "state": {
+          "ok": "Normal",
+          "warn": "Alerte",
+          "limited": "Restreint"
+        }
+      },
+      "warnings": {
+        "name": "Avertissements en cours"
+      },
+      "hit_and_run": {
+        "name": "Hit and run non régularisés"
+      },
+      "hit_and_run_max": {
+        "name": "Limite de hit and run"
       }
     }
   },

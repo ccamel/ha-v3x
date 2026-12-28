@@ -23,4 +23,9 @@ PROFILE = {
     "freeleechUntil": None,
     "globalFreeleech": False,
     "globalFreeleechUntil": None,
+    "ratioFloor": {"floor": 0.5, "warnAt": 0.7, "level": "ok"},
+    "warnings": 0,
+    "hitAndRun": 1,
+    "hitAndRunMax": 3,
+    "hitAndRunExempt": False,
 }

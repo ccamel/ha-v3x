@@ -1,4 +1,4 @@
-"""Statistics and freeleech expirations for V3X accounts."""
+"""Statistics, health and freeleech expirations for V3X accounts."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -11,6 +11,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import UnitOfInformation, UnitOfTime
 
+from .api import RatioStatus
 from .entity import V3xEntity
 
 if TYPE_CHECKING:
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
 class V3xSensorDescription(SensorEntityDescription):
     """Describe a value read directly from the account profile."""
 
-    value_fn: Callable[[Profile], int | float | datetime | None]
+    value_fn: Callable[[Profile], int | float | str | datetime | None]
 
 
 def _transfer_description(
@@ -64,6 +65,18 @@ def _measurement(
         value_fn=value_fn,
         native_unit_of_measurement=unit,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=precision,
+    )
+
+
+def _threshold(
+    key: str, value_fn: Callable[[Profile], float], *, precision: int = 0
+) -> V3xSensorDescription:
+    """Describe a server limit without recording measurement statistics."""
+    return V3xSensorDescription(
+        key=key,
+        translation_key=key,
+        value_fn=value_fn,
         suggested_display_precision=precision,
     )
 
@@ -113,6 +126,20 @@ _SENSORS = (
         value_fn=lambda profile: profile.global_freeleech_until,
         device_class=SensorDeviceClass.TIMESTAMP,
     ),
+    _threshold("ratio_floor", lambda profile: profile.ratio_floor.floor, precision=3),
+    _threshold(
+        "ratio_warning", lambda profile: profile.ratio_floor.warn_at, precision=3
+    ),
+    V3xSensorDescription(
+        key="ratio_status",
+        translation_key="ratio_status",
+        value_fn=lambda profile: profile.ratio_floor.level,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(RatioStatus),
+    ),
+    _measurement("warnings", lambda profile: profile.warnings),
+    _measurement("hit_and_run", lambda profile: profile.hit_and_run),
+    _threshold("hit_and_run_max", lambda profile: profile.hit_and_run_max),
 )
 
 
@@ -133,6 +160,6 @@ class V3xSensor(V3xEntity, SensorEntity):
     entity_description: V3xSensorDescription
 
     @property
-    def native_value(self) -> int | float | datetime | None:
+    def native_value(self) -> int | float | str | datetime | None:
         """Return the profile value, or None for an unknown state."""
         return self.entity_description.value_fn(self.coordinator.data)

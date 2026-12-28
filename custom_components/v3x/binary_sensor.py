@@ -1,4 +1,4 @@
-"""Freeleech status for V3X accounts."""
+"""Binary statuses for V3X accounts."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -39,6 +39,11 @@ _BINARY_SENSORS = (
         translation_key="global_freeleech",
         value_fn=lambda profile: profile.global_freeleech,
     ),
+    V3xBinarySensorDescription(
+        key="hit_and_run_exempt",
+        translation_key="hit_and_run_exempt",
+        value_fn=lambda profile: profile.hit_and_run_exempt,
+    ),
 )
 
 
@@ -47,7 +52,7 @@ async def async_setup_entry(
     entry: ConfigEntry[V3xCoordinator],
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up freeleech statuses from the account's coordinated profile."""
+    """Set up binary sensors from the account's coordinated profile."""
     async_add_entities(
         V3xBinarySensor(entry.runtime_data, description)
         for description in _BINARY_SENSORS
@@ -55,11 +60,11 @@ async def async_setup_entry(
 
 
 class V3xBinarySensor(V3xEntity, BinarySensorEntity):
-    """Expose a freeleech status independently of its expiration."""
+    """Expose one binary status on the account device."""
 
     entity_description: V3xBinarySensorDescription
 
     @property
     def is_on(self) -> bool:
-        """Return the server's status for this period."""
+        """Return the status reported by the server."""
         return self.entity_description.value_fn(self.coordinator.data)

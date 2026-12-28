@@ -14,6 +14,9 @@
           "on": "mdi:earth",
           "off": "mdi:earth-off"
         }
+      },
+      "hit_and_run_exempt": {
+        "default": "mdi:shield-check-outline"
       }
     },
     "sensor": {
@@ -70,6 +73,29 @@
       },
       "global_freeleech_until": {
         "default": "mdi:clock-end"
+      },
+      "ratio_floor": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "ratio_warning": {
+        "default": "mdi:alert-outline"
+      },
+      "ratio_status": {
+        "default": "mdi:help-circle-outline",
+        "state": {
+          "ok": "mdi:check-circle-outline",
+          "warn": "mdi:alert-outline",
+          "limited": "mdi:cancel"
+        }
+      },
+      "warnings": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "hit_and_run": {
+        "default": "mdi:run-fast"
+      },
+      "hit_and_run_max": {
+        "default": "mdi:counter"
       }
     }
   }

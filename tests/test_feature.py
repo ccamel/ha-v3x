@@ -21,6 +21,7 @@ from homeassistant.const import (
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.icon import async_get_icons
+from homeassistant.helpers.translation import async_translate_state
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (
     async_capture_events,
@@ -65,7 +66,17 @@ MEASUREMENT_FIELDS = {
     "freeleech_tokens": "freeleechTokens",
     "invites_left": "invitesLeft",
 }
-BINARY_KEYS = ("freeleech", "global_freeleech")
+FREELEECH_KEYS = ("freeleech", "global_freeleech")
+BINARY_KEYS = (*FREELEECH_KEYS, "hit_and_run_exempt")
+HEALTH_KEYS = (
+    "ratio_floor",
+    "ratio_warning",
+    "ratio_status",
+    "warnings",
+    "hit_and_run",
+    "hit_and_run_max",
+    "hit_and_run_exempt",
+)
 EXPIRATION_KEYS = ("freeleech_until", "global_freeleech_until")
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
@@ -158,6 +169,22 @@ async def test_success_identity_and_unload(
         "freeleech_tokens": "mdi:ticket-confirmation-outline",
         "invites_left": "mdi:account-plus-outline",
     }
+
+    assert sensor_icons["ratio_status"]["state"] == {  # noqa: S101
+        "ok": "mdi:check-circle-outline",
+        "warn": "mdi:alert-outline",
+        "limited": "mdi:cancel",
+    }
+    health_icons = {
+        "ratio_floor": "mdi:arrow-collapse-down",
+        "ratio_warning": "mdi:alert-outline",
+        "warnings": "mdi:alert-circle-outline",
+        "hit_and_run": "mdi:run-fast",
+        "hit_and_run_max": "mdi:counter",
+    }
+    for key, icon in health_icons.items():
+        assert sensor_icons[key]["default"] == icon  # noqa: S101
+    assert binary_icons["hit_and_run_exempt"]["default"] == "mdi:shield-check-outline"  # noqa: S101
 
     assert await hass.config_entries.async_unload(entry.entry_id)  # noqa: S101
     await hass.async_block_till_done()
@@ -402,7 +429,7 @@ async def test_freeleech_entities(
     ratio = registry.async_get(sensor_id(hass, "account-1"))
     assert ratio is not None  # noqa: S101
     assert ratio.device_id is not None  # noqa: S101
-    keys = (*BINARY_KEYS, *EXPIRATION_KEYS)
+    keys = (*FREELEECH_KEYS, *EXPIRATION_KEYS)
     for key, name in zip(keys, names, strict=True):
         entity = registry.async_get(sensor_id(hass, "account-1", key))
         assert entity is not None  # noqa: S101
@@ -430,7 +457,8 @@ async def test_freeleech_transitions(
     aioclient_mock.get(PROFILE_URL, json=PROFILE)
     result = await create_account(hass)
     entry: ConfigEntry[Any] = result["result"]
-    ids = [sensor_id(hass, "account-1", k) for k in (*BINARY_KEYS, *EXPIRATION_KEYS)]
+    keys = (*FREELEECH_KEYS, *EXPIRATION_KEYS)
+    ids = [sensor_id(hass, "account-1", key) for key in keys]
 
     def check_states(*expected: str) -> None:
         for entity_id, value in zip(ids, expected, strict=True):
@@ -484,7 +512,7 @@ async def test_freeleech_state_automation(
     aioclient_mock.get(PROFILE_URL, json=PROFILE)
     result = await create_account(hass)
     entry: ConfigEntry[Any] = result["result"]
-    ids = [sensor_id(hass, "account-1", key) for key in BINARY_KEYS]
+    ids = [sensor_id(hass, "account-1", key) for key in FREELEECH_KEYS]
     events = async_capture_events(hass, "freeleech_started")
     automation = {
         "triggers": [
@@ -510,6 +538,163 @@ async def test_freeleech_state_automation(
         await entry.runtime_data.async_refresh()
         await hass.async_block_till_done()
     assert [event.data["source"] for event in events] == ids  # noqa: S101
+
+
+@pytest.mark.parametrize(
+    ("language", "names", "labels"),
+    [
+        (
+            "en",
+            (
+                "Minimum ratio",
+                "Ratio warning threshold",
+                "Ratio status",
+                "Active warnings",
+                "Unresolved hit and runs",
+                "Hit and run limit",
+                "Hit and run exemption",
+            ),
+            {"ok": "Healthy", "warn": "Warning", "limited": "Limited"},
+        ),
+        (
+            "fr",
+            (
+                "Ratio minimum",
+                "Seuil d'alerte du ratio",
+                "État du ratio",
+                "Avertissements en cours",
+                "Hit and run non régularisés",
+                "Limite de hit and run",
+                "Exemption de hit and run",
+            ),
+            {"ok": "Normal", "warn": "Alerte", "limited": "Restreint"},
+        ),
+    ],
+)
+async def test_health_entities(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    language: str,
+    names: tuple[str, ...],
+    labels: dict[str, str],
+) -> None:
+    """Localize account health without translating native automation states."""
+    hass.config.language = language
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    await create_account(hass)
+    registry = er.async_get(hass)
+    ratio = registry.async_get(sensor_id(hass, "account-1"))
+    assert ratio is not None  # noqa: S101
+    for key, name in zip(HEALTH_KEYS, names, strict=True):
+        entity_id = sensor_id(hass, "account-1", key)
+        entity = registry.async_get(entity_id)
+        assert entity is not None  # noqa: S101
+        assert entity.device_id == ratio.device_id  # noqa: S101
+        assert entity.original_name == name  # noqa: S101
+        state = hass.states.get(entity_id)
+        assert state is not None  # noqa: S101
+        if key == "hit_and_run_exempt":
+            assert state.state == STATE_OFF  # noqa: S101
+        elif key == "ratio_status":
+            assert state.state == "ok"  # noqa: S101
+            assert state.attributes["device_class"] == "enum"  # noqa: S101
+            assert state.attributes["options"] == list(labels)  # noqa: S101
+            for option, label in labels.items():
+                translated = async_translate_state(
+                    hass,
+                    option,
+                    entity.domain,
+                    entity.platform,
+                    entity.translation_key,
+                    "enum",
+                )
+                assert translated == label  # noqa: S101
+        else:
+            sensor = hass.data[DATA_COMPONENT].get_entity(entity_id)
+            assert sensor is not None  # noqa: S101
+            precision = 3 if key in ("ratio_floor", "ratio_warning") else 0
+            assert sensor.suggested_display_precision == precision  # noqa: S101
+            measured = key in ("warnings", "hit_and_run")
+            expected_class = "measurement" if measured else None
+            assert state.attributes.get("state_class") == expected_class  # noqa: S101
+
+
+async def test_health_transitions(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """One refresh updates all values, even if V3X adds a new ratio status."""
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    result = await create_account(hass)
+    entry: ConfigEntry[Any] = result["result"]
+    ids = {key: sensor_id(hass, "account-1", key) for key in HEALTH_KEYS}
+
+    def check_states(**expected: str) -> None:
+        for key, value in expected.items():
+            assert hass.states.is_state(ids[key], value)  # noqa: S101
+
+    async def refresh(
+        level: str | None,
+        *,
+        floor: float = 0.5,
+        warn_at: float = 0.7,
+        **changes: object,
+    ) -> None:
+        aioclient_mock.clear_requests()
+        payload = {
+            **PROFILE,
+            "ratioFloor": {"floor": floor, "warnAt": warn_at, "level": level},
+            **changes,
+        }
+        aioclient_mock.get(PROFILE_URL, json=payload)
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert aioclient_mock.call_count == 1  # noqa: S101
+
+    check_states(
+        ratio_floor="0.5",
+        ratio_warning="0.7",
+        ratio_status="ok",
+        warnings="0",
+        hit_and_run="1",
+        hit_and_run_max="3",
+        hit_and_run_exempt=STATE_OFF,
+    )
+    # The ratio remains above both thresholds while the server changes status.
+    await refresh("warn", warnings=1, hitAndRun=2, hitAndRunExempt=True)
+    check_states(
+        ratio_status="warn", warnings="1", hit_and_run="2", hit_and_run_exempt=STATE_ON
+    )
+    await refresh("limited", warnings=2)
+    check_states(
+        ratio_floor="0.5",
+        ratio_warning="0.7",
+        ratio_status="limited",
+        warnings="2",
+        hit_and_run_exempt=STATE_OFF,
+    )
+    await refresh(
+        "new_status",
+        ratio=2,
+        floor=0,
+        warn_at=0.81234,
+        hitAndRun=0,
+        hitAndRunMax=0,
+        hitAndRunExempt=True,
+    )
+    check_states(
+        ratio_floor="0",
+        ratio_warning="0.81234",
+        ratio_status=STATE_UNKNOWN,
+        warnings="0",
+        hit_and_run="0",
+        hit_and_run_max="0",
+        hit_and_run_exempt=STATE_ON,
+    )
+    assert hass.states.is_state(sensor_id(hass, "account-1"), "2.0")  # noqa: S101
+    await refresh(None, warnings=1)
+    check_states(ratio_status=STATE_UNKNOWN, warnings="1")
+    await refresh("ok", ratio=None)
+    check_states(ratio_status="ok", hit_and_run_exempt=STATE_OFF)
 
 
 async def test_maximum_level_at_setup(
@@ -583,6 +768,11 @@ async def test_duplicate_across_urls_and_multiple_accounts(
             "id": "account-2",
             "username": "bob",
             "ratio": 3,
+            "ratioFloor": {"floor": 0, "warnAt": 0, "level": "unexpected"},
+            "warnings": 1,
+            "hitAndRun": 0,
+            "hitAndRunMax": 0,
+            "hitAndRunExempt": True,
             **dict.fromkeys(TRANSFER_FIELDS.values(), 0),
             **dict.fromkeys(ACTIVITY_FIELDS.values(), 0),
             **dict.fromkeys(MEASUREMENT_FIELDS.values(), 0),
@@ -594,6 +784,16 @@ async def test_duplicate_across_urls_and_multiple_accounts(
     assert len(hass.config_entries.async_entries(DOMAIN)) == expected_accounts  # noqa: S101
     assert hass.states.get(sensor_id(hass, "account-1")).state == "1.25"  # type: ignore[union-attr]  # noqa: S101
     assert hass.states.get(sensor_id(hass, "account-2")).state == "3.0"  # type: ignore[union-attr]  # noqa: S101
+    for key in HEALTH_KEYS:
+        alice = hass.states.get(sensor_id(hass, "account-1", key))
+        bob = hass.states.get(sensor_id(hass, "account-2", key))
+        assert alice is not None  # noqa: S101
+        assert bob is not None  # noqa: S101
+        assert alice.state != bob.state  # noqa: S101
+        if key == "ratio_status":
+            assert bob.state == STATE_UNKNOWN  # noqa: S101
+        else:
+            assert bob.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)  # noqa: S101
     for key in (*TRANSFER_FIELDS, *ACTIVITY_FIELDS, *MEASUREMENT_FIELDS):
         alice = hass.states.get(sensor_id(hass, "account-1", key))
         bob = hass.states.get(sensor_id(hass, "account-2", key))
@@ -824,7 +1024,7 @@ async def test_freeleech_refresh_deadlines(
         assert aioclient_mock.call_count == 0  # noqa: S101
         await _advance_to(hass, freezer, deadline)
         assert aioclient_mock.call_count == 1  # noqa: S101
-        for key in BINARY_KEYS:
+        for key in FREELEECH_KEYS:
             entity_id = sensor_id(hass, "account-1", key)
             assert hass.states.is_state(entity_id, STATE_ON)  # noqa: S101
 

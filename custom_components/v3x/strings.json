@@ -27,6 +27,9 @@
       },
       "global_freeleech": {
         "name": "Global freeleech"
+      },
+      "hit_and_run_exempt": {
+        "name": "Hit and run exemption"
       }
     },
     "sensor": {
@@ -83,6 +86,29 @@
       },
       "global_freeleech_until": {
         "name": "Global freeleech expiration"
+      },
+      "ratio_floor": {
+        "name": "Minimum ratio"
+      },
+      "ratio_warning": {
+        "name": "Ratio warning threshold"
+      },
+      "ratio_status": {
+        "name": "Ratio status",
+        "state": {
+          "ok": "Healthy",
+          "warn": "Warning",
+          "limited": "Limited"
+        }
+      },
+      "warnings": {
+        "name": "Active warnings"
+      },
+      "hit_and_run": {
+        "name": "Unresolved hit and runs"
+      },
+      "hit_and_run_max": {
+        "name": "Hit and run limit"
       }
     }
   },
