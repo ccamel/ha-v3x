@@ -16,6 +16,13 @@
           "url": "URL de base HTTPS",
           "api_key": "Clé API"
         }
+      },
+      "reauth_confirm": {
+        "title": "Se reconnecter à V3X",
+        "description": "Saisissez une nouvelle clé API pour {name}.",
+        "data": {
+          "api_key": "Clé API"
+        }
       }
     },
     "error": {
@@ -29,8 +36,10 @@
     },
     "abort": {
       "already_configured": "Ce compte V3X est déjà configuré.",
+      "invalid_url": "Reconfigurez ce compte avec une URL HTTPS valide avant de vous reconnecter.",
       "unique_id_mismatch": "Cette clé API appartient à un autre compte V3X. Aucune modification n’a été apportée.",
-      "reconfigure_successful": "Les paramètres du compte V3X ont été mis à jour."
+      "reconfigure_successful": "Les paramètres du compte V3X ont été mis à jour.",
+      "reauth_successful": "Le compte V3X a été reconnecté."
     }
   },
   "exceptions": {

@@ -16,6 +16,13 @@
           "url": "HTTPS base URL",
           "api_key": "API key"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect to V3X",
+        "description": "Enter a replacement API key for {name}.",
+        "data": {
+          "api_key": "API key"
+        }
       }
     },
     "error": {
@@ -29,8 +36,10 @@
     },
     "abort": {
       "already_configured": "This V3X account is already configured.",
+      "invalid_url": "Reconfigure this account with a valid HTTPS URL before reconnecting.",
       "unique_id_mismatch": "The API key belongs to a different V3X account. No changes were made.",
-      "reconfigure_successful": "The V3X account settings were updated."
+      "reconfigure_successful": "The V3X account settings were updated.",
+      "reauth_successful": "The V3X account was reconnected."
     }
   },
   "exceptions": {

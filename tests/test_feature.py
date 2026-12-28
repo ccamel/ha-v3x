@@ -916,6 +916,7 @@ async def test_nullable_ratio_and_refresh_recovery(
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).state == STATE_UNAVAILABLE  # type: ignore[union-attr]  # noqa: S101
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)  # noqa: S101
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(PROFILE_URL, json={**PROFILE, "ratio": 2.5})

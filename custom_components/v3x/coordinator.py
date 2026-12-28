@@ -101,8 +101,9 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
         try:
             profile = await self._client.async_get_profile()
         except V3xAuthError as err:
-            message = "V3X API rejected credentials"
-            raise ConfigEntryAuthFailed(message) from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="invalid_api_key"
+            ) from err
         except V3xRateLimitError as err:
             self._retry_not_before = self.hass.loop.time() + err.retry_after
             message = "V3X API rate limit reached"

@@ -1,9 +1,10 @@
 """Configuration flow for V3X."""
 
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
 
 import probatio as vol
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
@@ -34,6 +35,9 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 _API_KEY = TextSelector(
     TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="new-password")
@@ -67,6 +71,20 @@ class V3xConfigFlow(ConfigFlow, domain=DOMAIN):
             "reconfigure", user_input, self._get_reconfigure_entry()
         )
 
+    async def async_step_reauth(
+        self, _entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start recovery without using the entry data as form input."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Request a replacement key for the configured destination only."""
+        return await self._async_account_step(
+            "reauth_confirm", user_input, self._get_reauth_entry()
+        )
+
     async def _async_account_step(
         self,
         step_id: str,
@@ -76,16 +94,21 @@ class V3xConfigFlow(ConfigFlow, domain=DOMAIN):
         """Validate the destination before selecting credentials for it."""
         url: str = entry.data[CONF_URL] if entry else ""
         current_url = normalize_base_url(url) if entry else None
+        if self.source == SOURCE_REAUTH and current_url is None:
+            return self.async_abort(reason="invalid_url")
+
         if user_input is None:
             return self._show_account_form(step_id, url if current_url else None, {})
 
-        url = user_input[CONF_URL]
-        destination = normalize_base_url(url)
+        destination = current_url
+        if self.source != SOURCE_REAUTH:
+            url = user_input[CONF_URL]
+            destination = normalize_base_url(url)
         if destination is None:
             return self._show_account_form(step_id, None, {CONF_URL: "invalid_url"})
 
         key = user_input.get(CONF_API_KEY, "")
-        if entry and not key:
+        if self.source == SOURCE_RECONFIGURE and not key and entry:
             if destination != current_url:
                 return self._show_account_form(
                     step_id, url, {CONF_API_KEY: "key_required_for_url"}
@@ -102,16 +125,13 @@ class V3xConfigFlow(ConfigFlow, domain=DOMAIN):
         self, step_id: str, url: str | None, errors: dict[str, str]
     ) -> ConfigFlowResult:
         """Only a validated URL may be prefilled, never a key."""
+        fields: dict[vol.Marker, Any] = {}
+        if self.source != SOURCE_REAUTH:
+            fields[vol.Required(CONF_URL, default=url or vol.UNDEFINED)] = str
         marker = vol.Optional if self.source == SOURCE_RECONFIGURE else vol.Required
+        fields[marker(vol.Secret(CONF_API_KEY))] = _API_KEY
         return self.async_show_form(
-            step_id=step_id,
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_URL, default=url or vol.UNDEFINED): str,
-                    marker(vol.Secret(CONF_API_KEY)): _API_KEY,
-                }
-            ),
-            errors=errors,
+            step_id=step_id, data_schema=vol.Schema(fields), errors=errors
         )
 
     async def _async_save_account(
@@ -140,7 +160,11 @@ class V3xConfigFlow(ConfigFlow, domain=DOMAIN):
             entry,
             title=profile.username,
             data_updates=data,
-            reason="reconfigure_successful",
+            reason=(
+                "reauth_successful"
+                if self.source == SOURCE_REAUTH
+                else "reconfigure_successful"
+            ),
         )
 
 
