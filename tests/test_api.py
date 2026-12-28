@@ -292,6 +292,21 @@ async def test_redirect_is_not_followed(
         ({"X-RateLimit-Reset": "180"}, 181.0),
         ({"Retry-After": "30", "X-RateLimit-Reset": "180"}, 30.0),
         ({"Retry-After": "invalid"}, 60.0),
+        ({"Retry-After": "invalid", "X-RateLimit-Reset": "20"}, 21.0),
+        ({"Retry-After": "-1", "X-RateLimit-Reset": "20"}, 21.0),
+        ({"Retry-After": "nan", "X-RateLimit-Reset": "20"}, 21.0),
+        ({"Retry-After": "inf", "X-RateLimit-Reset": "20"}, 21.0),
+        ({"Retry-After": "0", "X-RateLimit-Reset": "20"}, 5.0),
+        ({"Retry-After": "3.5"}, 5.0),
+        ({"Retry-After": "5.5"}, 5.5),
+        ({"X-RateLimit-Reset": "0"}, 5.0),
+        ({"X-RateLimit-Reset": "3"}, 5.0),
+        ({"X-RateLimit-Reset": "5"}, 6.0),
+        ({"X-RateLimit-Reset": "-1"}, 60.0),
+        ({"X-RateLimit-Reset": "nan"}, 60.0),
+        ({"X-RateLimit-Reset": "inf"}, 60.0),
+        ({"X-RateLimit-Reset": "invalid"}, 60.0),
+        ({"Retry-After": "", "X-RateLimit-Reset": ""}, 60.0),
         ({}, 60.0),
     ],
 )
@@ -309,20 +324,28 @@ async def test_rate_limit_delay(
 
 
 @pytest.mark.parametrize("header", ["Retry-After", "X-RateLimit-Reset"])
+@pytest.mark.parametrize("offset", [-180, 0, 2, 180])
 async def test_rate_limit_absolute_time(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, header: str
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    header: str,
+    offset: int,
 ) -> None:
-    """HTTP dates and D3X epoch reset values produce a remaining delay."""
-    future = datetime.now(UTC) + timedelta(seconds=180)
+    """HTTP dates and epoch resets use controlled time and enforce the minimum."""
+    now = datetime(2025, 1, 1, tzinfo=UTC)
+    deadline = now + timedelta(seconds=offset)
     value = (
-        format_datetime(future, usegmt=True)
+        format_datetime(deadline, usegmt=True)
         if header == "Retry-After"
-        else str(int(future.timestamp()))
+        else str(int(deadline.timestamp()))
     )
     aioclient_mock.get(PROFILE_URL, status=429, headers={header: value})
-    with pytest.raises(V3xRateLimitError) as caught:
-        await client(hass).async_get_profile()
-    assert caught.value.retry_after == pytest.approx(180, abs=5)  # noqa: S101
+    with patch("custom_components.v3x.api.datetime", wraps=datetime) as clock:
+        clock.now.return_value = now
+        with pytest.raises(V3xRateLimitError) as caught:
+            await client(hass).async_get_profile()
+    expected = max(5.0, offset + (1 if header == "X-RateLimit-Reset" else 0))
+    assert caught.value.retry_after == expected  # noqa: S101
 
 
 async def test_clients_do_not_share_rate_limit_state(

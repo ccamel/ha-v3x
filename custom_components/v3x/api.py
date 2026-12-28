@@ -131,22 +131,29 @@ class V3xRateLimitError(V3xError):
         self.retry_after = retry_after
 
 
+def _parse_retry_after(value: str | None) -> float | None:
+    """Parse Retry-After, distinguishing invalid values from elapsed dates."""
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=UTC)
+            return max(5.0, (deadline - datetime.now(UTC)).total_seconds())
+        except TypeError, ValueError, OverflowError:
+            return None
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return max(5.0, seconds)
+
+
 def _retry_after_seconds(value: str | None) -> float:
     """Parse a Retry-After header, falling back to one minute."""
-    if value is not None:
-        try:
-            seconds = float(value)
-        except ValueError:
-            try:
-                date = parsedate_to_datetime(value)
-                if date.tzinfo is None:
-                    date = date.replace(tzinfo=UTC)
-                seconds = (date - datetime.now(UTC)).total_seconds()
-            except TypeError, ValueError, OverflowError:
-                return 60.0
-        if math.isfinite(seconds):
-            return max(0.0, seconds)
-    return 60.0
+    seconds = _parse_retry_after(value)
+    return 60.0 if seconds is None else seconds
 
 
 def _rate_limit_delay(retry_after: str | None, reset: str | None) -> float:
@@ -156,17 +163,20 @@ def _rate_limit_delay(retry_after: str | None, reset: str | None) -> float:
     Following the upstream D3X client, reset values above one billion are
     Unix timestamps; smaller values are delays in seconds.
     """
-    if retry_after is not None or reset is None:
-        return _retry_after_seconds(retry_after)
+    seconds = _parse_retry_after(retry_after)
+    if seconds is not None:
+        return seconds
+    if reset is None:
+        return 60.0
     try:
         seconds = float(reset)
     except ValueError:
         return 60.0
-    if not math.isfinite(seconds):
+    if not math.isfinite(seconds) or seconds < 0:
         return 60.0
     if seconds > _EPOCH_RESET_THRESHOLD:
         seconds -= datetime.now(UTC).timestamp()
-    return max(0.0, seconds) + 1.0
+    return max(5.0, seconds + 1.0)
 
 
 def _parse_profile(data: object) -> Profile:

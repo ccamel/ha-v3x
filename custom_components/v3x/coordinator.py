@@ -57,9 +57,17 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
     @callback
     @override
     def _schedule_refresh(self) -> None:
-        """Bring the next poll forward without shifting the regular cadence."""
+        """Schedule the rate-limit deadline, expiration, or regular poll."""
+        if self._retry_not_before > self.hass.loop.time():
+            self._retry_after = None
+            if self._entry.pref_disable_polling:
+                return
+            self._async_unsub_refresh()
+            self._unsub_refresh = self.hass.loop.call_at(
+                self._retry_not_before, self._handle_rate_limit_deadline
+            ).cancel
+            return
         if not self.last_update_success or not self.update_interval:
-            # Let Home Assistant schedule retries, including Retry-After.
             super()._schedule_refresh()
             return
         if self._entry.pref_disable_polling:
@@ -91,6 +99,16 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
             self.hass, self._handle_refresh_interval, deadline
         )
 
+    @callback
+    def _handle_rate_limit_deadline(self) -> None:
+        """Run the single scheduled retry when the account's deadline arrives."""
+        self._entry.async_create_background_task(
+            self.hass,
+            self._handle_refresh_interval(),
+            name=f"{self.name} - {self._entry.title} - rate limit retry",
+            eager_start=True,
+        )
+
     @override
     async def _async_update_data(self) -> Profile:
         """Fetch a profile, translating API errors into Home Assistant errors."""
@@ -98,6 +116,7 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
         if remaining > 0:
             message = "V3X API rate limit reached"
             raise UpdateFailed(message, retry_after=remaining)
+        self._retry_not_before = 0.0
         try:
             profile = await self._client.async_get_profile()
         except V3xAuthError as err:
@@ -106,6 +125,7 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
             ) from err
         except V3xRateLimitError as err:
             self._retry_not_before = self.hass.loop.time() + err.retry_after
+            self._pending_poll = None
             message = "V3X API rate limit reached"
             raise UpdateFailed(message, retry_after=err.retry_after) from err
         except V3xConnectionError, V3xResponseError:

@@ -1212,6 +1212,104 @@ async def test_freeleech_rate_limit(
     assert hass.states.is_state(entity_id, STATE_OFF)  # noqa: S101
 
 
+async def test_rate_limit_repeated_retry_and_account_isolation(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Manual refreshes cannot bypass retries or affect another account."""
+    start = datetime.now(UTC)
+    other_url = "https://second.example"
+    other_profile = {**PROFILE, "id": "account-2", "username": "bob"}
+    aioclient_mock.get(
+        PROFILE_URL,
+        json={
+            **PROFILE,
+            "freeleech": True,
+            "freeleechUntil": (start + timedelta(minutes=3)).isoformat(),
+        },
+    )
+    alice = (await create_account(hass))["result"]
+    aioclient_mock.get(f"{other_url}/api/me", json=other_profile)
+    bob = (await create_account(hass, other_url))["result"]
+    alice_sensor, bob_sensor = (
+        sensor_id(hass, "account-1"),
+        sensor_id(hass, "account-2"),
+    )
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, status=429, headers={"Retry-After": "1200"})
+    await alice.runtime_data.async_refresh()
+    assert aioclient_mock.call_count == 1  # noqa: S101
+    assert hass.states.is_state(alice_sensor, STATE_UNAVAILABLE)  # noqa: S101
+    assert hass.states.is_state(bob_sensor, "1.25")  # noqa: S101
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)  # noqa: S101
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{other_url}/api/me", json={**other_profile, "ratio": 3})
+    await _advance_to(hass, freezer, start + timedelta(minutes=3))
+    await alice.runtime_data.async_refresh()
+    await alice.runtime_data.async_refresh()
+    await bob.runtime_data.async_refresh()
+    assert aioclient_mock.call_count == 1  # noqa: S101
+    assert hass.states.is_state(bob_sensor, "3.0")  # noqa: S101
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, status=429, headers={"Retry-After": "600"})
+    aioclient_mock.get(f"{other_url}/api/me", json=other_profile)
+    await _advance_to(hass, freezer, start + timedelta(minutes=19, seconds=59))
+    # Bob's regular poll may occur, but Alice must not be requested early.
+    assert all(str(request[1]) != PROFILE_URL for request in aioclient_mock.mock_calls)  # noqa: S101
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, status=429, headers={"Retry-After": "600"})
+    aioclient_mock.get(f"{other_url}/api/me", json=other_profile)
+    await _advance_to(hass, freezer, start + timedelta(minutes=20))
+    assert aioclient_mock.call_count == 1  # noqa: S101
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, json={**PROFILE, "ratio": 7})
+    aioclient_mock.get(f"{other_url}/api/me", json=other_profile)
+    await alice.runtime_data.async_refresh()
+    await _advance_to(hass, freezer, start + timedelta(minutes=29, seconds=59))
+    assert aioclient_mock.call_count == 0  # noqa: S101
+    await _advance_to(hass, freezer, start + timedelta(minutes=30))
+    assert aioclient_mock.call_count == 1  # noqa: S101
+    assert hass.states.is_state(alice_sensor, "7.0")  # noqa: S101
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, json={**PROFILE, "ratio": 7})
+    aioclient_mock.get(f"{other_url}/api/me", json=other_profile)
+    await _advance_to(hass, freezer, start + timedelta(minutes=44, seconds=58))
+    assert all(str(request[1]) != PROFILE_URL for request in aioclient_mock.mock_calls)  # noqa: S101
+    await _advance_to(hass, freezer, start + timedelta(minutes=45, seconds=1))
+    assert (  # noqa: S101
+        sum(str(request[1]) == PROFILE_URL for request in aioclient_mock.mock_calls)
+        == 1
+    )
+
+
+async def test_rate_limit_then_auth_failure(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A 429 is transient; a later authentication failure starts reauthentication."""
+    start = datetime.now(UTC)
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    entry = (await create_account(hass))["result"]
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, status=429, headers={"Retry-After": "60"})
+    await entry.runtime_data.async_refresh()
+    assert hass.states.is_state(sensor_id(hass, "account-1"), STATE_UNAVAILABLE)  # noqa: S101
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)  # noqa: S101
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PROFILE_URL, status=401)
+    await _advance_to(hass, freezer, start + timedelta(seconds=60))
+    assert aioclient_mock.call_count == 1  # noqa: S101
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN)  # noqa: S101
+
+
 async def test_freeleech_unload_and_options_reload(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
