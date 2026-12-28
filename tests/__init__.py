@@ -3,6 +3,10 @@
 PROFILE = {
     "id": "account-1",
     "username": "alice",
+    "role": "user",
+    "createdAt": "2024-01-15T10:30:00.000Z",
+    "lastLoginAt": "2026-02-20T18:45:00.000Z",
+    "lastVisitDay": "2026-02-21",
     "ratio": 1.25,
     "uploaded": 42_949_672_960,
     "downloaded": 34_359_738_368,

@@ -30,6 +30,11 @@ After installation, go to **Settings** > **Devices & services** and select
 integration validates them against your account profile. Each account
 appears as one device with sensors that refresh together:
 
+- Under **Diagnostics**, **Role** shows your account role as reported by
+  V3X. **Account creation** and **Last login** show when you created your
+  account and last signed in. **Last visit** keeps the Paris calendar date
+  even if Home Assistant uses a different time zone. If V3X has no record
+  of a login or visit, the corresponding sensor shows **Unknown**.
 - **Sharing ratio** shows your current ratio.
 - **Minimum ratio** and **Ratio warning threshold** show the limits
   V3X sets for your account. **Ratio status** reports V3X's assessment

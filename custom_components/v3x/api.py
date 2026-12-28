@@ -1,7 +1,7 @@
 """Asynchronous client for the V3X account API."""
 
 import math
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from enum import StrEnum
 from http import HTTPStatus
@@ -24,12 +24,17 @@ _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
 _PROFILE_CONFIG = ConfigDict(frozen=True, strict=True, extra="ignore")
 
 
-def _parse_expiration(value: object) -> object:
+def _parse_timestamp(value: object) -> object:
     """Parse ISO 8601 strings before strict timezone-aware datetime validation."""
     return datetime.fromisoformat(value) if isinstance(value, str) else value
 
 
-type _Expiration = Annotated[AwareDatetime, BeforeValidator(_parse_expiration)]
+def _parse_date(value: object) -> object:
+    """Keep the Paris calendar day reported by V3X without converting timezones."""
+    return date.fromisoformat(value) if isinstance(value, str) else value
+
+
+type _Timestamp = Annotated[AwareDatetime, BeforeValidator(_parse_timestamp)]
 
 
 class RatioStatus(StrEnum):
@@ -67,6 +72,12 @@ class Profile(BaseModel):
 
     id: Annotated[str, Field(min_length=1)]
     username: Annotated[str, Field(min_length=1)]
+    role: Annotated[str, Field(min_length=1)]
+    created_at: _Timestamp = Field(alias="createdAt")
+    last_login_at: _Timestamp | None = Field(alias="lastLoginAt")
+    last_visit_day: Annotated[date, BeforeValidator(_parse_date)] | None = Field(
+        alias="lastVisitDay"
+    )
     ratio: Annotated[float, Field(allow_inf_nan=False)] | None
     uploaded: NonNegativeInt
     downloaded: NonNegativeInt
@@ -84,9 +95,9 @@ class Profile(BaseModel):
     freeleech_tokens: NonNegativeInt = Field(alias="freeleechTokens")
     invites_left: NonNegativeInt = Field(alias="invitesLeft")
     freeleech: bool
-    freeleech_until: _Expiration | None = Field(alias="freeleechUntil")
+    freeleech_until: _Timestamp | None = Field(alias="freeleechUntil")
     global_freeleech: bool = Field(alias="globalFreeleech")
-    global_freeleech_until: _Expiration | None = Field(alias="globalFreeleechUntil")
+    global_freeleech_until: _Timestamp | None = Field(alias="globalFreeleechUntil")
     ratio_floor: RatioFloor = Field(alias="ratioFloor")
     warnings: NonNegativeInt
     hit_and_run: NonNegativeInt = Field(alias="hitAndRun")

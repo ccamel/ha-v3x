@@ -33,6 +33,18 @@
       }
     },
     "sensor": {
+      "role": {
+        "name": "Rôle"
+      },
+      "created_at": {
+        "name": "Création du compte"
+      },
+      "last_login_at": {
+        "name": "Dernière connexion"
+      },
+      "last_visit_day": {
+        "name": "Dernière visite"
+      },
       "sharing_ratio": {
         "name": "Ratio de partage"
       },

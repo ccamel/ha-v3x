@@ -1,4 +1,4 @@
-"""Statistics, health and freeleech expirations for V3X accounts."""
+"""Sensors for V3X account profiles."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -9,14 +9,14 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfInformation, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfInformation, UnitOfTime
 
 from .api import RatioStatus
 from .entity import V3xEntity
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from datetime import datetime
+    from datetime import date, datetime
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
@@ -30,7 +30,22 @@ if TYPE_CHECKING:
 class V3xSensorDescription(SensorEntityDescription):
     """Describe a value read directly from the account profile."""
 
-    value_fn: Callable[[Profile], int | float | str | datetime | None]
+    value_fn: Callable[[Profile], int | float | str | date | datetime | None]
+
+
+def _diagnostic(
+    key: str,
+    value_fn: Callable[[Profile], str | date | datetime | None],
+    device_class: SensorDeviceClass | None = None,
+) -> V3xSensorDescription:
+    """Describe account information shown in the device's diagnostics."""
+    return V3xSensorDescription(
+        key=key,
+        translation_key=key,
+        value_fn=value_fn,
+        device_class=device_class,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    )
 
 
 def _transfer_description(
@@ -82,6 +97,18 @@ def _threshold(
 
 
 _SENSORS = (
+    _diagnostic("role", lambda profile: profile.role),
+    _diagnostic(
+        "created_at", lambda profile: profile.created_at, SensorDeviceClass.TIMESTAMP
+    ),
+    _diagnostic(
+        "last_login_at",
+        lambda profile: profile.last_login_at,
+        SensorDeviceClass.TIMESTAMP,
+    ),
+    _diagnostic(
+        "last_visit_day", lambda profile: profile.last_visit_day, SensorDeviceClass.DATE
+    ),
     _measurement("sharing_ratio", lambda profile: profile.ratio, precision=3),
     _transfer_description("uploaded", lambda profile: profile.uploaded),
     _transfer_description("downloaded", lambda profile: profile.downloaded),
@@ -160,6 +187,6 @@ class V3xSensor(V3xEntity, SensorEntity):
     entity_description: V3xSensorDescription
 
     @property
-    def native_value(self) -> int | float | str | datetime | None:
+    def native_value(self) -> int | float | str | date | datetime | None:
         """Return the profile value, or None for an unknown state."""
         return self.entity_description.value_fn(self.coordinator.data)

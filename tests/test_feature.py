@@ -1,6 +1,6 @@
 """Exercise the V3X integration through Home Assistant and its HTTP client."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 
 BASE_URL = "https://v3x.example"
 PROFILE_URL = f"{BASE_URL}/api/me"
+ACCOUNT_KEYS = ("role", "created_at", "last_login_at", "last_visit_day")
 TRANSFER_FIELDS = {
     "uploaded": "uploaded",
     "downloaded": "downloaded",
@@ -150,6 +151,12 @@ async def test_success_identity_and_unload(
     assert all(icon.startswith("mdi:") for icon in defaults)  # noqa: S101
     for key in EXPIRATION_KEYS:
         assert sensor_icons[key]["default"] == "mdi:clock-end"  # noqa: S101
+    assert {key: sensor_icons[key]["default"] for key in ACCOUNT_KEYS} == {  # noqa: S101
+        "role": "mdi:account-badge-outline",
+        "created_at": "mdi:calendar-plus",
+        "last_login_at": "mdi:login",
+        "last_visit_day": "mdi:calendar-account-outline",
+    }
     binary_icons = icons[DOMAIN]["binary_sensor"]
     assert binary_icons["freeleech"]["state"] == {  # noqa: S101
         STATE_ON: "mdi:gift-open",
@@ -192,6 +199,110 @@ async def test_success_identity_and_unload(
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(entity_id) is None  # noqa: S101
+
+
+@pytest.mark.parametrize(
+    ("language", "names"),
+    [
+        ("en", ("Role", "Account creation", "Last login", "Last visit")),
+        (
+            "fr",
+            ("Rôle", "Création du compte", "Dernière connexion", "Dernière visite"),
+        ),
+    ],
+)
+async def test_account_diagnostics(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    language: str,
+    names: tuple[str, ...],
+) -> None:
+    """Account diagnostics share the device and keep the server's role verbatim."""
+    hass.config.language = language
+    role = "Community Mod+"
+    aioclient_mock.get(PROFILE_URL, json={**PROFILE, "role": role})
+    await create_account(hass)
+    registry = er.async_get(hass)
+    ratio = registry.async_get(sensor_id(hass, "account-1"))
+    assert ratio is not None  # noqa: S101
+    assert ratio.device_id is not None  # noqa: S101
+    classes = (None, "timestamp", "timestamp", "date")
+    for key, name, device_class in zip(ACCOUNT_KEYS, names, classes, strict=True):
+        entity_id = sensor_id(hass, "account-1", key)
+        entity = registry.async_get(entity_id)
+        assert entity is not None  # noqa: S101
+        assert entity.device_id == ratio.device_id  # noqa: S101
+        assert entity.original_name == name  # noqa: S101
+        assert entity.entity_category == "diagnostic"  # noqa: S101
+        state = hass.states.get(entity_id)
+        assert state is not None  # noqa: S101
+        assert state.attributes.get("device_class") == device_class  # noqa: S101
+    assert hass.states.is_state(sensor_id(hass, "account-1", "role"), role)  # noqa: S101
+
+
+@pytest.mark.parametrize("zone", ["America/Los_Angeles", "Pacific/Kiritimati"])
+async def test_account_time_boundaries(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, zone: str
+) -> None:
+    """Offset timestamps cross UTC midnight without shifting the Paris visit day."""
+    await hass.config.async_set_time_zone(zone)
+    aioclient_mock.get(
+        PROFILE_URL,
+        json={
+            **PROFILE,
+            "createdAt": "2024-01-14T23:30:00.123-08:00",
+            "lastLoginAt": "2026-02-21T00:15:00+01:00",
+        },
+    )
+    await create_account(hass)
+    expected = {
+        "created_at": datetime(2024, 1, 15, 7, 30, microsecond=123_000, tzinfo=UTC),
+        "last_login_at": datetime(2026, 2, 20, 23, 15, tzinfo=UTC),
+        "last_visit_day": date(2026, 2, 21),
+    }
+    for key, value in expected.items():
+        entity_id = sensor_id(hass, "account-1", key)
+        sensor = hass.data[DATA_COMPONENT].get_entity(entity_id)
+        assert sensor is not None  # noqa: S101
+        assert sensor.native_value == value  # noqa: S101
+        state = (
+            value.isoformat(timespec="seconds")
+            if isinstance(value, datetime)
+            else value.isoformat()
+        )
+        assert hass.states.is_state(entity_id, state)  # noqa: S101
+
+
+async def test_account_activity_updates(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A single profile refresh updates activity without coupling missing values."""
+    aioclient_mock.get(
+        PROFILE_URL, json={**PROFILE, "lastLoginAt": None, "lastVisitDay": None}
+    )
+    result = await create_account(hass)
+    entry: ConfigEntry[Any] = result["result"]
+    ids = [sensor_id(hass, "account-1", key) for key in ACCOUNT_KEYS]
+
+    def check_states(login: str, visit: str) -> None:
+        expected = ("user", "2024-01-15T10:30:00+00:00", login, visit)
+        for entity_id, value in zip(ids, expected, strict=True):
+            assert hass.states.is_state(entity_id, value)  # noqa: S101
+
+    async def refresh(**changes: object) -> None:
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(PROFILE_URL, json={**PROFILE, **changes})
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert aioclient_mock.call_count == 1  # noqa: S101
+
+    check_states(STATE_UNKNOWN, STATE_UNKNOWN)
+    await refresh()
+    check_states("2026-02-20T18:45:00+00:00", "2026-02-21")
+    await refresh(lastLoginAt=None, lastVisitDay="2026-02-22")
+    check_states(STATE_UNKNOWN, "2026-02-22")
+    await refresh(lastLoginAt="2026-02-23T09:00:00Z", lastVisitDay=None)
+    check_states("2026-02-23T09:00:00+00:00", STATE_UNKNOWN)
 
 
 @pytest.mark.parametrize(

@@ -20,6 +20,18 @@
       }
     },
     "sensor": {
+      "role": {
+        "default": "mdi:account-badge-outline"
+      },
+      "created_at": {
+        "default": "mdi:calendar-plus"
+      },
+      "last_login_at": {
+        "default": "mdi:login"
+      },
+      "last_visit_day": {
+        "default": "mdi:calendar-account-outline"
+      },
       "sharing_ratio": {
         "default": "mdi:scale-balance"
       },
