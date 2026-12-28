@@ -9,6 +9,7 @@ const productScopes = {
   freeleech: "Freeleech status and expiration",
   diagnostics: "Integration diagnostics",
   i18n: "Localization",
+  brand: "Integration visual identity and branding assets",
 };
 
 const engineeringScopes = {
