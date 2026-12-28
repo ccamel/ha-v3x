@@ -1,126 +1,214 @@
+<!-- markdownlint-disable MD041 -->
+<div align="center">
+
+<img src="custom_components/v3x/brand/icon.png" alt="V3X integration icon" width="128">
+
 # V3X for Home Assistant
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+**Monitor your V3X account directly from Home Assistant.**
 
-Monitor your V3X account directly from Home Assistant.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/ccamel/ha-v3x?label=release)](https://github.com/ccamel/ha-v3x/releases)
+[![Home Assistant 2026.10.4+](https://img.shields.io/badge/Home%20Assistant-2026.10.4%2B-blue)](https://www.home-assistant.io/)
+[![Automated tests](https://github.com/ccamel/ha-v3x/actions/workflows/test-python.yml/badge.svg)](https://github.com/ccamel/ha-v3x/actions/workflows/test-python.yml)
 
-A lightweight, read-only custom integration designed to bring
-your account statistics, activity and progression into your
-Home Assistant dashboards and automations.
+</div>
 
-> [!NOTE]
-> This integration is under active development and is not yet
-> available for installation.
+A read-only integration that brings account activity into Home Assistant
+for dashboards, history and automations.
+
+## Features
+
+- Track sharing ratio, transfers, seeding and downloading.
+- Follow account level, experience, prestige, rewards and invitations.
+- Monitor freeleech and refresh when a reported active period expires.
+- Watch ratio health, warnings and hit-and-run restrictions.
+- Use entity history and statistics in dashboards and automations.
+- Configure multiple accounts and a separate polling interval for each.
+- Use the integration in English or French.
 
 <!-- ha-marketplace:exclude-start -->
 
 ## Installation
 
-Open the repository in the Home Assistant Marketplace and select
-**Install**.
+Requires Home Assistant **2026.10.4** or newer. The integration is not yet
+in the Marketplace catalog, and a public repository or release could not be
+verified. The links and Marketplace installation become usable when the
+repository is accessible; a release badge may show no release until one is
+published.
+
+### Home Assistant Marketplace
+
+On Home Assistant versions with Marketplace, add the repository as a custom
+integration before catalog inclusion:
+
+1. Open **Marketplace** and choose **Custom repositories** from its menu.
+2. Add `https://github.com/ccamel/ha-v3x` with category **Integration**.
+3. Find **V3X** in Marketplace and install it, then restart Home Assistant.
+
+You can also open the repository in Marketplace using the official badge:
 
 [![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ccamel&repository=ha-v3x&category=integration)
+
+Home Assistant 2026.10 users can use HACS 2.0.5 or newer to add the custom
+repository and install the integration instead.
+
+### Manual installation
+
+1. Obtain an accessible copy of this repository.
+2. Copy its `custom_components/v3x` directory to
+   `<config>/custom_components/v3x`, where `<config>` is your Home Assistant
+   configuration directory. Create `custom_components` if necessary.
+3. Restart Home Assistant.
+
+Installing the files does not connect an account. Complete the configuration
+below after restarting.
 
 <!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
-After installation, go to **Settings** > **Devices & services** and select
-**Add integration** to add V3X. Enter your API key and an HTTPS base URL
-such as `https://v3x.example:8443/service`. Do not include credentials,
-a query string or a fragment in the URL. V3X verifies your account using
-your profile. You can add multiple accounts, but each account only once.
+1. Obtain an API key for your V3X account from your service. Keep it private.
+2. In Home Assistant, open **Settings → Devices & services → Add integration**
+   and select **V3X**.
+3. Enter your API key and the HTTPS base URL of your service, for example
+   `https://v3x.example/`. Use your service's actual address;
+   do not include credentials, a query string or a fragment. The integration
+   requests `/api/me` beneath this base URL to verify your account.
+4. Repeat for other accounts if needed. Each account can be added only once.
 
-To change the URL or replace your key, select **Reconfigure** from the
-account menu. Leave the key blank to keep it at the same address. If you
-change the host, port or base path, enter a key for the new address.
-If V3X rejects your key during setup or polling, follow Home Assistant's
-reauthentication prompt to enter a replacement.
+To change polling, open the account's **Configure** options and choose an
+interval from 5 to 1440 minutes. The default is 15 minutes. When the service
+reports an expiration time for an active freeleech period, the integration
+also requests a refresh at that time, subject to rate limits. Only a service
+response changes the freeleech state.
 
-Both actions require the same account and keep your entities, history and
-polling settings. You do not need to remove and re-add the integration.
+To change the service URL or replace a key, choose **Reconfigure** from the
+account's integration menu. Leave the key blank to keep it at the same address;
+if the host, port or base path changes, enter a key for the new address. When
+Home Assistant prompts for reauthentication, enter a replacement key for the
+same account. Both flows preserve the account's entities, history and polling
+settings; a key for a different account is rejected.
 
-## Entities
+## Available entities
 
-Each account appears as one device with sensors that refresh together:
+Each account appears as one device. Its entities refresh together and can be
+used in dashboards and automations. Home Assistant records history and, for
+eligible sensors, long-term statistics according to your recorder settings.
 
-- Under **Diagnostics**, **Role** shows your account role as reported by
-  V3X. **Account creation** and **Last login** show when you created your
-  account and last signed in. **Last visit** keeps the Paris calendar date
-  even if Home Assistant uses a different time zone. If V3X has no record
-  of a login or visit, the corresponding sensor shows **Unknown**.
-- **Sharing ratio** shows your current ratio.
-- **Minimum ratio** and **Ratio warning threshold** show the limits
-  V3X sets for your account. **Ratio status** reports V3X's assessment
-  rather than comparing those limits locally. Use `warn` (Warning) or
-  `limited` (Limited) to trigger a notification and `ok` (Healthy) for
-  recovery. An unrecognized status leaves only this sensor **Unknown**.
-- **Active warnings** and **Unresolved hit and runs** show current counts.
-  **Hit and run limit** is the blocking threshold. **Hit and run exemption**
-  is on when V3X reports that your account is exempt.
-- **Uploads counted toward ratio** and **Downloads counted toward ratio**
-  show the volumes V3X uses for your sharing ratio.
-  **Actual downloads (including freeleech)** shows all downloaded data,
-  even when it does not count toward your ratio.
-- **Buffer** is the difference V3X reports between uploads and downloads
-  counted toward your ratio. It can be negative. All four transfer
-  sensors use bytes and display in GiB by default.
-- **Seeding** and **Leeching** count the releases you are currently
-  seeding and downloading, respectively.
-- **Seed time** tracks cumulative seeding time in seconds. Home Assistant
-  displays it in days to two decimal places by default.
-- **Level**, **Experience** (XP), **Next level experience** (XP) and
-  **Prestige** show the values reported by V3X, including decreases.
-  At maximum level, only **Next level experience** shows **Unknown**.
-- **Bonus points** shows your current balance. **Bonus points per hour**
-  shows how many points you earn from seeding each hour. Home Assistant
-  displays two decimal places by default but records the full rate.
-- **Freeleech tokens** and **Remaining invites** show how many tokens
-  and invitations you have available.
-- **Freeleech** is on when personal or global freeleech applies to
-  your account. **Global freeleech** tracks the site-wide period.
-  Use either binary sensor turning on to trigger a notification.
-- **Freeleech expiration** and **Global freeleech expiration** show
-  when each period ends. Use a time trigger with a negative offset
-  for a reminder before expiration. If V3X provides no end time,
-  that timestamp shows **Unknown** even if the period is active.
+### Sharing and transfers
 
-The polling interval defaults to 15 minutes and can be changed in the
-integration options for each account. When V3X reports an end time
-for an active freeleech period, Home Assistant also checks the account
-at that time. Only a response from V3X can turn freeleech off. Server
-rate limits may delay updates.
+| Entity                                 | Description                                                                 | Unit                      |
+| -------------------------------------- | --------------------------------------------------------------------------- | ------------------------- |
+| Sharing ratio                          | Current ratio reported by the service.                                      | —                         |
+| Uploads counted toward ratio           | Uploaded volume included in the ratio.                                      | Bytes (GiB by default)    |
+| Downloads counted toward ratio         | Downloaded volume included in the ratio.                                    | Bytes (GiB by default)    |
+| Actual downloads (including freeleech) | All downloaded volume, including freeleech.                                 | Bytes (GiB by default)    |
+| Buffer                                 | Reported difference between counted uploads and downloads; may be negative. | Bytes (GiB by default)    |
+| Seeding                                | Releases currently being seeded.                                            | Count                     |
+| Leeching                               | Releases currently being downloaded.                                        | Count                     |
+| Seed time                              | Cumulative seeding time.                                                    | Seconds (days by default) |
+
+Accounted downloads count toward your ratio; actual downloads also include
+freeleech traffic that does not count toward it.
+
+### Progression and rewards
+
+| Entity                | Description                           | Unit  |
+| --------------------- | ------------------------------------- | ----- |
+| Level                 | Current account level.                | —     |
+| Experience            | Current experience.                   | XP    |
+| Next level experience | Experience target for the next level. | XP    |
+| Prestige              | Current prestige.                     | —     |
+| Bonus points          | Current points balance.               | pts   |
+| Bonus points per hour | Seeding reward rate.                  | pts/h |
+| Freeleech tokens      | Available tokens.                     | Count |
+| Remaining invites     | Available invitations.                | Count |
+
+### Freeleech
+
+| Entity                      | Description                                   | Unit      |
+| --------------------------- | --------------------------------------------- | --------- |
+| Freeleech                   | Effective freeleech reported for the account. | On/off    |
+| Freeleech expiration        | End time reported for account freeleech.      | Timestamp |
+| Global freeleech            | Site-wide freeleech status.                   | On/off    |
+| Global freeleech expiration | End time reported for site-wide freeleech.    | Timestamp |
+
+Effective freeleech reflects whether personal or global freeleech applies to
+your account; global freeleech tracks the site-wide period separately. The
+integration exposes the service's reported states rather than calculating
+one from the other. An expiration can be **Unknown** if no end time is
+reported, even while freeleech is active.
+
+### Account health and restrictions
+
+| Entity                  | Description                                                                  | Unit   |
+| ----------------------- | ---------------------------------------------------------------------------- | ------ |
+| Minimum ratio           | Minimum ratio set by the service.                                            | —      |
+| Ratio warning threshold | Ratio warning threshold set by the service.                                  | —      |
+| Ratio status            | Service assessment: Healthy (`ok`), Warning (`warn`) or Limited (`limited`). | —      |
+| Active warnings         | Current account warnings.                                                    | Count  |
+| Unresolved hit and runs | Current unresolved hit-and-run count.                                        | Count  |
+| Hit and run limit       | Blocking threshold for hit and runs.                                         | Count  |
+| Hit and run exemption   | Whether the account is exempt from hit-and-run restrictions.                 | On/off |
+
+Ratio status is reported by the service, not calculated from the thresholds.
+An unrecognized status is **Unknown**.
+
+### Diagnostics
+
+These diagnostic entities provide account context rather than activity
+measurements; they are grouped under **Diagnostics** on the device page.
+
+| Entity           | Description                                                                 | Unit      |
+| ---------------- | --------------------------------------------------------------------------- | --------- |
+| Role             | Account role reported by the service.                                       | —         |
+| Account creation | Account creation time.                                                      | Timestamp |
+| Last login       | Most recent login time, if reported.                                        | Timestamp |
+| Last visit       | Most recent visit date, as the Paris calendar date reported by the service. | Date      |
+
+A missing login or visit, a missing sharing ratio, or an unavailable next-level
+experience value can appear as **Unknown**. At maximum level, the next-level
+experience may be unknown.
 
 ## Privacy & Trust
 
-This integration is designed around three principles:
-
-- **Read-only.** Your account remains under your control.
-- **Minimal access.** Only the information required to monitor
-  your account is requested.
-- **Privacy by design.** No telemetry, analytics or third-party
-  data collection.
+The integration reads authenticated account information; it does not modify
+your account. Home Assistant communicates directly with the configured
+service and processes responses locally. The integration sends no telemetry
+or analytics and does not collect data through third parties.
 
 You can download diagnostics from the integration's menu in Home Assistant.
-V3X diagnostics contain operational status, not account details, credentials,
-connection details or profile values. Review the downloaded file before
-sharing it: Home Assistant may include additional system information.
+The integration's diagnostic data contains operational status, not API keys,
+connection details, account details or profile values. Home Assistant may add
+environment metadata to the download. Review both the file contents and the
+filename before sharing them publicly.
+
+## Troubleshooting
+
+- **Authentication failed:** Check the API key and service URL; use the
+  reauthentication prompt or **Reconfigure** to replace the key. The key must
+  belong to the same account.
+- **Cannot connect:** Check the HTTPS base URL, network access from Home
+  Assistant and the service's availability and certificate.
+- **Rate limited:** Wait for the service's retry period. Consider increasing
+  the polling interval if this happens repeatedly; refreshes can be delayed.
+- **Entities unavailable:** Check connectivity and Home Assistant logs for
+  failed updates or invalid service responses. A successful refresh restores
+  the entities. **Unknown** can instead mean the service did not provide a
+  value, as described above.
 
 ## Contributing
 
-Contributions are welcome.
-See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
-
-## Acknowledgements
-
-This project was bootstrapped from
-[ludeeus/integration_blueprint](https://github.com/ludeeus/integration_blueprint).
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
 
 ## Disclaimer
 
-This is an independent community project, unaffiliated with
-V3X or Home Assistant.
+This is an independent, community-maintained project. It is not officially
+affiliated with V3X or Home Assistant.
 
-## License
+## License and acknowledgements
 
-[MIT](LICENSE)
+Licensed under the [MIT License](LICENSE). This project was bootstrapped from
+[ludeeus/integration_blueprint](https://github.com/ludeeus/integration_blueprint);
+see the license for upstream copyright attribution.
