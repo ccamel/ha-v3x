@@ -1,18 +1,62 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:best-practices"
-  ],
+  "extends": ["config:best-practices"],
+  "timezone": "Europe/Paris",
+  "schedule": ["* 0-5 * * 1"],
   "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "dependencyDashboard": {
+    "enabled": true,
+    "osvVulnerabilitySummary": "all"
+  },
   "osvVulnerabilityAlerts": true,
-  "dependencyDashboardOSVVulnerabilitySummary": "all",
-  "timezone": "Europe/Berlin",
-  "customManagers": [],
+  "vulnerabilityAlerts": {
+    "enabled": true
+  },
+  "automerge": false,
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "build(deps):",
+  "nix": {
+    "enabled": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-5 * * 1"]
+  },
   "packageRules": [
     {
-      "description": "Home Assistant should match the homeassistant key in hacs.json",
-      "matchPackageNames": ["homeassistant"],
-      "enabled": false
+      "description": "Maintain the interactive runtime independently of tests",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["runtime/pyproject.toml"],
+      "groupName": "home assistant runtime",
+      "separateMajorMinor": false,
+      "prBodyNotes": ["Check runtime pins and uv constraints against the target Home Assistant release and its integration manifests before merging."]
+    },
+    {
+      "description": "Keep the test plugin and its Home Assistant dependencies together",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["/^(?:pyproject\\.toml|uv\\.lock)$/"],
+      "matchPackageNames": ["homeassistant", "pytest-homeassistant-custom-component", "pydantic", "pytest", "pytest-cov"],
+      "groupName": "home assistant testing",
+      "separateMajorMinor": false,
+      "prBodyNotes": ["Check the test plugin's exact requirements and the Home Assistant Bluetooth constraint before merging."]
+    },
+    {
+      "description": "Group Python development tooling, with majors separate",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["pyproject.toml"],
+      "matchPackageNames": ["mypy", "ruff"],
+      "groupName": "python development tools"
+    },
+    {
+      "description": "Group GitHub Actions updates, with majors separate",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Group Nix flake updates, with majors separate",
+      "matchManagers": ["nix"],
+      "groupName": "nix flakes"
     }
   ]
 }
