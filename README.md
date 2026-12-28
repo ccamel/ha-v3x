@@ -31,11 +31,10 @@ for dashboards, history and automations.
 
 ## Installation
 
-Requires Home Assistant **2026.10.4** or newer. The integration is not yet
-in the Marketplace catalog, and a public repository or release could not be
-verified. The links and Marketplace installation become usable when the
-repository is accessible; a release badge may show no release until one is
-published.
+Requires Home Assistant **2026.10.4** or newer.
+
+Until V3X is listed in the Marketplace catalog, you can install
+it as a custom repository or manually.
 
 ### Home Assistant Marketplace
 
