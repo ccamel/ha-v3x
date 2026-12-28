@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to V3X",
-        "description": "Enter the URL of your V3X instance and your API key.",
+        "description": "Enter the HTTPS base URL of your V3X instance and your API key.",
         "data": {
           "url": "URL",
           "api_key": "API key"
@@ -11,6 +11,8 @@
       }
     },
     "error": {
+      "invalid_url": "Enter an HTTPS URL with a valid host and no credentials, query string or fragment.",
+      "invalid_api_key": "Enter a non-empty API key without control characters.",
       "invalid_auth": "The API key is invalid.",
       "cannot_connect": "Unable to connect to V3X.",
       "invalid_response": "V3X returned an invalid response.",
@@ -18,6 +20,14 @@
     },
     "abort": {
       "already_configured": "This V3X account is already configured."
+    }
+  },
+  "exceptions": {
+    "invalid_url": {
+      "message": "The stored URL is not a valid HTTPS base URL."
+    },
+    "invalid_api_key": {
+      "message": "The stored API key is invalid. Enter a replacement key."
     }
   },
   "entity": {

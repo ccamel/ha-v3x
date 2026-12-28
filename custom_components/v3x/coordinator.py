@@ -107,9 +107,10 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
             self._retry_not_before = self.hass.loop.time() + err.retry_after
             message = "V3X API rate limit reached"
             raise UpdateFailed(message, retry_after=err.retry_after) from err
-        except (V3xConnectionError, V3xResponseError) as err:
+        except V3xConnectionError, V3xResponseError:
+            # Home Assistant logs chained exceptions, including transport details.
             message = "Could not update V3X account"
-            raise UpdateFailed(message) from err
+            raise UpdateFailed(message) from None
         if profile.id != self._entry.unique_id:
             message = "V3X API returned a different account"
             raise UpdateFailed(message)

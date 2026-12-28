@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Se connecter à V3X",
-        "description": "Saisissez l’URL de votre instance V3X et votre clé API.",
+        "description": "Saisissez l’URL de base HTTPS de votre instance V3X et votre clé API.",
         "data": {
           "url": "URL",
           "api_key": "Clé API"
@@ -11,6 +11,8 @@
       }
     },
     "error": {
+      "invalid_url": "Saisissez une URL HTTPS avec un nom d’hôte valide, sans identifiants, paramètres de requête ni fragment.",
+      "invalid_api_key": "Saisissez une clé API non vide, sans caractères de contrôle.",
       "invalid_auth": "La clé API est invalide.",
       "cannot_connect": "Impossible de se connecter à V3X.",
       "invalid_response": "V3X a renvoyé une réponse invalide.",
@@ -18,6 +20,14 @@
     },
     "abort": {
       "already_configured": "Ce compte V3X est déjà configuré."
+    }
+  },
+  "exceptions": {
+    "invalid_url": {
+      "message": "L’URL enregistrée n’est pas une URL de base HTTPS valide."
+    },
+    "invalid_api_key": {
+      "message": "La clé API enregistrée est invalide. Saisissez une nouvelle clé."
     }
   },
   "entity": {

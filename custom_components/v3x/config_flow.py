@@ -25,12 +25,17 @@ from .api import (
     V3xRateLimitError,
     V3xResponseError,
 )
+from .connection import normalize_base_url, valid_api_key
 from .const import (
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
+)
+
+_API_KEY = TextSelector(
+    TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="new-password")
 )
 
 
@@ -50,41 +55,52 @@ class V3xConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Validate the account and create its config entry."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            client = V3xClient(
-                async_get_clientsession(self.hass),
-                user_input[CONF_URL],
-                user_input[CONF_API_KEY],
-            )
-            try:
-                profile = await client.async_get_profile()
-            except V3xAuthError:
-                errors["base"] = "invalid_auth"
-            except V3xConnectionError:
-                errors["base"] = "cannot_connect"
-            except V3xRateLimitError:
-                errors["base"] = "rate_limited"
-            except V3xResponseError:
-                errors["base"] = "invalid_response"
-            else:
-                await self.async_set_unique_id(profile.id)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(title=profile.username, data=user_input)
+        """Connect a new account."""
+        if user_input is None:
+            return self._show_account_form(None, {})
 
+        url = user_input[CONF_URL]
+        if normalize_base_url(url) is None:
+            return self._show_account_form(None, {CONF_URL: "invalid_url"})
+
+        key = user_input[CONF_API_KEY]
+        if not valid_api_key(key):
+            return self._show_account_form(url, {CONF_API_KEY: "invalid_api_key"})
+
+        return await self._async_save_account(url, key)
+
+    def _show_account_form(
+        self, url: str | None, errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        """Only a validated URL may be prefilled, never a key."""
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_URL): str,
-                    vol.Required(CONF_API_KEY): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
+                    vol.Required(CONF_URL, default=url or vol.UNDEFINED): str,
+                    vol.Required(vol.Secret(CONF_API_KEY)): _API_KEY,
                 }
             ),
             errors=errors,
         )
+
+    async def _async_save_account(self, url: str, key: str) -> ConfigFlowResult:
+        """Bind credentials to the authenticated profile, never to the URL."""
+        client = V3xClient(async_get_clientsession(self.hass), url, key)
+        try:
+            profile = await client.async_get_profile()
+        except V3xAuthError:
+            return self._show_account_form(url, {"base": "invalid_auth"})
+        except V3xConnectionError:
+            return self._show_account_form(url, {"base": "cannot_connect"})
+        except V3xRateLimitError:
+            return self._show_account_form(url, {"base": "rate_limited"})
+        except V3xResponseError:
+            return self._show_account_form(url, {"base": "invalid_response"})
+        await self.async_set_unique_id(profile.id)
+        data = {CONF_URL: url, CONF_API_KEY: key}
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=profile.username, data=data)
 
 
 class V3xOptionsFlow(OptionsFlowWithReload):

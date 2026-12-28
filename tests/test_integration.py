@@ -1,6 +1,5 @@
 """Tests for the V3X integration foundation."""
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -8,20 +7,8 @@ from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_setup_component
 from homeassistant.util.package import is_installed
 
-import custom_components
-
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-
-
-@pytest.fixture
-def integration_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Point the test plugin's custom_components package at this project."""
-    monkeypatch.setattr(
-        custom_components,
-        "__path__",
-        [str(Path(__file__).resolve().parents[1] / "custom_components")],
-    )
 
 
 @pytest.mark.usefixtures("enable_custom_integrations", "integration_path")

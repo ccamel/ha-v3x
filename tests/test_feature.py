@@ -1,7 +1,6 @@
 """Exercise the V3X integration through Home Assistant and its HTTP client."""
 
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
@@ -27,8 +26,6 @@ from pytest_homeassistant_custom_component.common import (
     async_capture_events,
     async_fire_time_changed,
 )
-
-import custom_components
 
 from . import PROFILE
 
@@ -81,16 +78,6 @@ HEALTH_KEYS = (
 EXPIRATION_KEYS = ("freeleech_until", "global_freeleech_until")
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
-
-
-@pytest.fixture
-def integration_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Point Home Assistant's custom component loader at this repository."""
-    monkeypatch.setattr(
-        custom_components,
-        "__path__",
-        [str(Path(__file__).resolve().parents[1] / "custom_components")],
-    )
 
 
 async def create_account(

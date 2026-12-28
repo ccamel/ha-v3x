@@ -26,9 +26,14 @@ Open the repository in the Home Assistant Marketplace and select
 ## Configuration
 
 After installation, go to **Settings** > **Devices & services** and select
-**Add integration** to add V3X. Enter your API base URL and API key; the
-integration validates them against your account profile. Each account
-appears as one device with sensors that refresh together:
+**Add integration** to add V3X. Enter your API key and an HTTPS base URL
+such as `https://v3x.example:8443/service`. Do not include credentials,
+a query string or a fragment in the URL. V3X verifies your account using
+your profile. You can add multiple accounts, but each account only once.
+
+## Entities
+
+Each account appears as one device with sensors that refresh together:
 
 - Under **Diagnostics**, **Role** shows your account role as reported by
   V3X. **Account creation** and **Last login** show when you created your
