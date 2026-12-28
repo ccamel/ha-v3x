@@ -68,7 +68,7 @@ lint-editorconfig:
 # Lint repository Markdown files.
 [group('Linters')]
 lint-markdown:
-    markdownlint-cli2 '**/*.md' '#.direnv' '#**/.venv' '#config'
+    markdownlint-cli2 '**/*.md' '#.direnv' '#**/.venv' '#config' '#CHANGELOG.md'
 
 # Lint repository YAML files.
 [group('Linters')]
