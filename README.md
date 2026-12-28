@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/ccamel/ha-v3x?label=release)](https://github.com/ccamel/ha-v3x/releases)
 [![Home Assistant 2026.10.4+](https://img.shields.io/badge/Home%20Assistant-2026.10.4%2B-blue)](https://www.home-assistant.io/)
-[![Automated tests](https://github.com/ccamel/ha-v3x/actions/workflows/test-python.yml/badge.svg)](https://github.com/ccamel/ha-v3x/actions/workflows/test-python.yml)
+[![CI checks](https://img.shields.io/github/check-suites/ccamel/ha-v3x/main?label=CI)](https://github.com/ccamel/ha-v3x/actions)
 
 </div>
 
