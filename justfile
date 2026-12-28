@@ -4,6 +4,12 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list --unsorted
 
+# Regenerate the integration's PNG icons from assets/logo.svg.
+[group('Development')]
+brand:
+    resvg --width 256 --height 256 assets/logo.svg custom_components/v3x/brand/icon.png
+    resvg --width 512 --height 512 assets/logo.svg custom_components/v3x/brand/icon@2x.png
+
 # Run Home Assistant at http://localhost:8123 with persistent state in config/.
 [group('Development')]
 run: (_run "info")

@@ -28,6 +28,7 @@
               gh
               jq
               just
+              resvg
               editorconfig-checker
               markdownlint-cli2
               yamllint
