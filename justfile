@@ -40,7 +40,7 @@ clean:
 
 # Run working-tree lint, formatting checks, types, flake validation and tests.
 [group('Quality')]
-check: lint check-format check-types check-nix test
+check: lint check-format check-types check-nix check-brand test
 
 # Run all static linters without inspecting Git history.
 [group('Quality')]
@@ -107,6 +107,18 @@ check-format:
 [group('Checks')]
 check-nix:
     nix flake check --no-build
+
+# Check that committed brand icons match the SVG source.
+[group('Checks')]
+check-brand:
+    @tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; \
+    for size in 256 512; do \
+        if [[ $size == 256 ]]; then name=icon.png; else name=icon@2x.png; fi; \
+        resvg --width "$size" --height "$size" assets/logo.svg "$tmp/$name"; \
+        if ! cmp -s "$tmp/$name" "custom_components/v3x/brand/$name"; then \
+            echo "$name is missing or outdated; run just brand" >&2; exit 1; \
+        fi; \
+    done
 
 # Validate an arbitrary commit message.
 [group('Commits')]
