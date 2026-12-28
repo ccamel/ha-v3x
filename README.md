@@ -31,6 +31,13 @@ such as `https://v3x.example:8443/service`. Do not include credentials,
 a query string or a fragment in the URL. V3X verifies your account using
 your profile. You can add multiple accounts, but each account only once.
 
+To change the URL or replace your key, select **Reconfigure** from the
+account menu. Leave the key blank to keep it at the same address. If you
+change the host, port or base path, enter a key for the new address.
+
+Reconfiguration requires the same account and keeps your entities, history and
+polling settings. You do not need to remove and re-add the integration.
+
 ## Entities
 
 Each account appears as one device with sensors that refresh together:

@@ -4,6 +4,7 @@ from typing import Any, override
 
 import probatio as vol
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -56,51 +57,91 @@ class V3xConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Connect a new account."""
+        return await self._async_account_step("user", user_input)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the service URL or credentials of an existing account."""
+        return await self._async_account_step(
+            "reconfigure", user_input, self._get_reconfigure_entry()
+        )
+
+    async def _async_account_step(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        entry: ConfigEntry | None = None,
+    ) -> ConfigFlowResult:
+        """Validate the destination before selecting credentials for it."""
+        url: str = entry.data[CONF_URL] if entry else ""
+        current_url = normalize_base_url(url) if entry else None
         if user_input is None:
-            return self._show_account_form(None, {})
+            return self._show_account_form(step_id, url if current_url else None, {})
 
         url = user_input[CONF_URL]
-        if normalize_base_url(url) is None:
-            return self._show_account_form(None, {CONF_URL: "invalid_url"})
+        destination = normalize_base_url(url)
+        if destination is None:
+            return self._show_account_form(step_id, None, {CONF_URL: "invalid_url"})
 
-        key = user_input[CONF_API_KEY]
+        key = user_input.get(CONF_API_KEY, "")
+        if entry and not key:
+            if destination != current_url:
+                return self._show_account_form(
+                    step_id, url, {CONF_API_KEY: "key_required_for_url"}
+                )
+            key = entry.data[CONF_API_KEY]
         if not valid_api_key(key):
-            return self._show_account_form(url, {CONF_API_KEY: "invalid_api_key"})
+            return self._show_account_form(
+                step_id, url, {CONF_API_KEY: "invalid_api_key"}
+            )
 
-        return await self._async_save_account(url, key)
+        return await self._async_save_account(step_id, url, key, entry)
 
     def _show_account_form(
-        self, url: str | None, errors: dict[str, str]
+        self, step_id: str, url: str | None, errors: dict[str, str]
     ) -> ConfigFlowResult:
         """Only a validated URL may be prefilled, never a key."""
+        marker = vol.Optional if self.source == SOURCE_RECONFIGURE else vol.Required
         return self.async_show_form(
-            step_id="user",
+            step_id=step_id,
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_URL, default=url or vol.UNDEFINED): str,
-                    vol.Required(vol.Secret(CONF_API_KEY)): _API_KEY,
+                    marker(vol.Secret(CONF_API_KEY)): _API_KEY,
                 }
             ),
             errors=errors,
         )
 
-    async def _async_save_account(self, url: str, key: str) -> ConfigFlowResult:
+    async def _async_save_account(
+        self, step_id: str, url: str, key: str, entry: ConfigEntry | None
+    ) -> ConfigFlowResult:
         """Bind credentials to the authenticated profile, never to the URL."""
         client = V3xClient(async_get_clientsession(self.hass), url, key)
         try:
             profile = await client.async_get_profile()
         except V3xAuthError:
-            return self._show_account_form(url, {"base": "invalid_auth"})
+            return self._show_account_form(step_id, url, {"base": "invalid_auth"})
         except V3xConnectionError:
-            return self._show_account_form(url, {"base": "cannot_connect"})
+            return self._show_account_form(step_id, url, {"base": "cannot_connect"})
         except V3xRateLimitError:
-            return self._show_account_form(url, {"base": "rate_limited"})
+            return self._show_account_form(step_id, url, {"base": "rate_limited"})
         except V3xResponseError:
-            return self._show_account_form(url, {"base": "invalid_response"})
+            return self._show_account_form(step_id, url, {"base": "invalid_response"})
         await self.async_set_unique_id(profile.id)
         data = {CONF_URL: url, CONF_API_KEY: key}
-        self._abort_if_unique_id_configured()
-        return self.async_create_entry(title=profile.username, data=data)
+        if entry is None:
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(title=profile.username, data=data)
+
+        self._abort_if_unique_id_mismatch()
+        return self.async_update_reload_and_abort(
+            entry,
+            title=profile.username,
+            data_updates=data,
+            reason="reconfigure_successful",
+        )
 
 
 class V3xOptionsFlow(OptionsFlowWithReload):

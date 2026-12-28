@@ -1,6 +1,7 @@
 """Exercise V3X account configuration and credential recovery in Home Assistant."""
 
 import logging
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -10,6 +11,7 @@ from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_API_KEY, CONF_URL
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from . import PROFILE
@@ -26,6 +28,7 @@ pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_
 DOMAIN = "v3x"
 BASE_URL = "https://v3x.example:8443/service/"
 PROFILE_URL = f"{BASE_URL}api/me"
+NEW_URL = "https://mirror.example/v3x"
 OLD_KEY = "previous-key"
 NEW_KEY = "replacement-key"
 
@@ -111,6 +114,158 @@ async def test_connection_validation(
     assert result["result"].state is ConfigEntryState.LOADED  # noqa: S101
 
 
+async def test_reconfigure_destination(
+    hass: HomeAssistant, account: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Require explicit authorization for host, port or path changes."""
+    result = await account.start_reconfigure_flow(hass)
+    _check_form(result, "reconfigure")
+    assert result["data_schema"]({}) == {CONF_URL: BASE_URL}  # noqa: S101
+    flow = hass.config_entries.flow
+    for url in (
+        BASE_URL.replace("v3x", "other"),
+        BASE_URL.replace(":8443", ""),
+        BASE_URL.replace("service", "other"),
+    ):
+        for data in ({CONF_URL: url}, {CONF_URL: url, CONF_API_KEY: ""}):
+            result = await flow.async_configure(result["flow_id"], data)
+            assert result["errors"] == {CONF_API_KEY: "key_required_for_url"}  # noqa: S101
+    result = await flow.async_configure(
+        result["flow_id"], {CONF_URL: "http://unsafe.example", CONF_API_KEY: NEW_KEY}
+    )
+    assert result["errors"] == {CONF_URL: "invalid_url"}  # noqa: S101
+    assert not aioclient_mock.mock_calls  # noqa: S101
+    assert account.data == {CONF_URL: BASE_URL, CONF_API_KEY: OLD_KEY}  # noqa: S101
+
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    result = await flow.async_configure(
+        result["flow_id"], {CONF_URL: BASE_URL.rstrip("/"), CONF_API_KEY: ""}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"  # noqa: S101
+    assert account.data[CONF_API_KEY] == OLD_KEY  # noqa: S101
+    assert all(  # noqa: S101
+        headers["Authorization"] == f"Bearer {OLD_KEY}"
+        for _, _, _, headers in aioclient_mock.mock_calls
+    )
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {CONF_API_KEY: NEW_KEY},
+        {CONF_URL: NEW_URL, CONF_API_KEY: OLD_KEY},
+        {CONF_URL: NEW_URL, CONF_API_KEY: NEW_KEY},
+    ],
+)
+async def test_account_continuity(
+    hass: HomeAssistant,
+    account: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    data: dict[str, str],
+) -> None:
+    """A reload keeps registry identities and preferences and uses the new key."""
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    await hass.config_entries.async_setup(account.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, "account-1_sharing_ratio"
+    )
+    assert entity_id is not None  # noqa: S101
+    original = registry.async_update_entity(
+        entity_id, name="My ratio", hidden_by=er.RegistryEntryHider.USER
+    )
+    flow = hass.config_entries.flow
+    url = data.get(CONF_URL, BASE_URL)
+    key = data[CONF_API_KEY]
+    result = await account.start_reconfigure_flow(hass)
+
+    aioclient_mock.clear_requests()
+    profile_url = f"{url.rstrip('/')}/api/me"
+    aioclient_mock.get(profile_url, json={**PROFILE, "username": "renamed", "ratio": 2})
+    result = await flow.async_configure(result["flow_id"], data)
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"  # noqa: S101
+    assert hass.config_entries.async_entries(DOMAIN) == [account]  # noqa: S101
+    assert account.unique_id == PROFILE["id"]  # noqa: S101
+    assert account.title == "renamed"  # noqa: S101
+    assert account.data == {CONF_URL: url, CONF_API_KEY: key}  # noqa: S101
+    assert account.options == {"scan_interval": 37}  # noqa: S101
+    assert account.runtime_data.update_interval == timedelta(minutes=37)  # noqa: S101
+    assert hass.states.is_state(entity_id, "2.0")  # noqa: S101
+    entity = registry.async_get(entity_id)
+    assert entity is not None  # noqa: S101
+    assert entity.id == original.id  # noqa: S101
+    assert entity.device_id == original.device_id  # noqa: S101
+    assert entity.name == "My ratio"  # noqa: S101
+    assert entity.hidden_by is er.RegistryEntryHider.USER  # noqa: S101
+    assert not flow.async_progress_by_handler(DOMAIN)  # noqa: S101
+    assert all(  # noqa: S101
+        headers["Authorization"] == f"Bearer {key}"
+        for _, _, _, headers in aioclient_mock.mock_calls
+    )
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(profile_url, json={**PROFILE, "ratio": 3})
+    await account.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.is_state(entity_id, "3.0")  # noqa: S101
+    assert aioclient_mock.mock_calls[0][3]["Authorization"] == f"Bearer {key}"  # noqa: S101
+
+
+async def test_unsuccessful_updates(
+    hass: HomeAssistant,
+    account: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Errors, cancellation and another configured account never replace settings."""
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="account-2",
+        title="bob",
+        data={CONF_URL: NEW_URL, CONF_API_KEY: "other-key"},
+    )
+    other.add_to_hass(hass)
+    aioclient_mock.get(PROFILE_URL, json=PROFILE)
+    await hass.config_entries.async_setup(account.entry_id)
+    await hass.async_block_till_done()
+    coordinator = account.runtime_data
+    flow = hass.config_entries.flow
+    url = f"{NEW_URL}/api/me"
+    data = {CONF_API_KEY: NEW_KEY, CONF_URL: NEW_URL}
+    result = await account.start_reconfigure_flow(hass)
+    _check_form(result, "reconfigure")
+    for response, expected in (
+        ({"status": 401}, "invalid_auth"),
+        ({"exc": aiohttp.ClientConnectionError(NEW_KEY)}, "cannot_connect"),
+        ({"status": 429}, "rate_limited"),
+        ({"json": {"invalid": NEW_KEY}}, "invalid_response"),
+    ):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(url, **response)
+        result = await flow.async_configure(result["flow_id"], data)
+        assert result["errors"] == {"base": expected}  # noqa: S101
+        _check_form(result, "reconfigure")
+    flow.async_abort(result["flow_id"])
+    assert account.data == {CONF_URL: BASE_URL, CONF_API_KEY: OLD_KEY}  # noqa: S101
+
+    result = await account.start_reconfigure_flow(hass)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(url, json={**PROFILE, "id": "account-2", "username": "bob"})
+    result = await flow.async_configure(result["flow_id"], data)
+    await hass.async_block_till_done()
+    assert result["reason"] == "unique_id_mismatch"  # noqa: S101
+    assert account.runtime_data is coordinator  # noqa: S101
+    assert account.title == PROFILE["username"]  # noqa: S101
+    assert account.data == {CONF_URL: BASE_URL, CONF_API_KEY: OLD_KEY}  # noqa: S101
+    assert account.options == {"scan_interval": 37}  # noqa: S101
+    assert other.data == {CONF_URL: NEW_URL, CONF_API_KEY: "other-key"}  # noqa: S101
+    assert OLD_KEY not in caplog.text  # noqa: S101
+    assert NEW_KEY not in caplog.text  # noqa: S101
+
+
 async def test_temporary_setup_failure(
     hass: HomeAssistant,
     account: MockConfigEntry,
@@ -130,7 +285,7 @@ async def test_temporary_setup_failure(
 async def test_unsafe_saved_url(
     hass: HomeAssistant, account: MockConfigEntry, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """Legacy entries must have a valid HTTPS destination before startup."""
+    """Legacy entries must be corrected before startup or credential recovery."""
     hass.config_entries.async_update_entry(
         account,
         data={CONF_URL: f"https://{OLD_KEY}@example.org", CONF_API_KEY: OLD_KEY},
@@ -138,4 +293,6 @@ async def test_unsafe_saved_url(
     await hass.config_entries.async_setup(account.entry_id)
     await hass.async_block_till_done()
     assert account.state is ConfigEntryState.SETUP_ERROR  # noqa: S101
+    result = await account.start_reconfigure_flow(hass)
+    _check_form(result, "reconfigure")
     assert not aioclient_mock.mock_calls  # noqa: S101

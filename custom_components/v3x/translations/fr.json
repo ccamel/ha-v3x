@@ -8,23 +8,34 @@
           "url": "URL",
           "api_key": "Clé API"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer V3X",
+        "description": "Laissez le champ de la clé API vide pour conserver la clé actuelle. Si vous modifiez l’URL, saisissez une clé pour le même compte à la nouvelle adresse.",
+        "data": {
+          "url": "URL de base HTTPS",
+          "api_key": "Clé API"
+        }
       }
     },
     "error": {
       "invalid_url": "Saisissez une URL HTTPS avec un nom d’hôte valide, sans identifiants, paramètres de requête ni fragment.",
       "invalid_api_key": "Saisissez une clé API non vide, sans caractères de contrôle.",
+      "key_required_for_url": "Saisissez une clé API pour la nouvelle URL.",
       "invalid_auth": "La clé API est invalide.",
       "cannot_connect": "Impossible de se connecter à V3X.",
       "invalid_response": "V3X a renvoyé une réponse invalide.",
       "rate_limited": "V3X limite les requêtes. Réessayez plus tard."
     },
     "abort": {
-      "already_configured": "Ce compte V3X est déjà configuré."
+      "already_configured": "Ce compte V3X est déjà configuré.",
+      "unique_id_mismatch": "Cette clé API appartient à un autre compte V3X. Aucune modification n’a été apportée.",
+      "reconfigure_successful": "Les paramètres du compte V3X ont été mis à jour."
     }
   },
   "exceptions": {
     "invalid_url": {
-      "message": "L’URL enregistrée n’est pas une URL de base HTTPS valide."
+      "message": "Reconfigurez ce compte avec une URL HTTPS valide."
     },
     "invalid_api_key": {
       "message": "La clé API enregistrée est invalide. Saisissez une nouvelle clé."

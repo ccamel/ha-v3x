@@ -8,23 +8,34 @@
           "url": "URL",
           "api_key": "API key"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure V3X",
+        "description": "Leave the API key blank to keep it. If you change the URL, enter a key for the same account at the new address.",
+        "data": {
+          "url": "HTTPS base URL",
+          "api_key": "API key"
+        }
       }
     },
     "error": {
       "invalid_url": "Enter an HTTPS URL with a valid host and no credentials, query string or fragment.",
       "invalid_api_key": "Enter a non-empty API key without control characters.",
+      "key_required_for_url": "Enter an API key for the new URL.",
       "invalid_auth": "The API key is invalid.",
       "cannot_connect": "Unable to connect to V3X.",
       "invalid_response": "V3X returned an invalid response.",
       "rate_limited": "V3X is limiting requests. Try again later."
     },
     "abort": {
-      "already_configured": "This V3X account is already configured."
+      "already_configured": "This V3X account is already configured.",
+      "unique_id_mismatch": "The API key belongs to a different V3X account. No changes were made.",
+      "reconfigure_successful": "The V3X account settings were updated."
     }
   },
   "exceptions": {
     "invalid_url": {
-      "message": "The stored URL is not a valid HTTPS base URL."
+      "message": "Reconfigure this account with a valid HTTPS URL."
     },
     "invalid_api_key": {
       "message": "The stored API key is invalid. Enter a replacement key."
