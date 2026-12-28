@@ -2,7 +2,7 @@ extends: default
 
 ignore: |
   /.direnv/
-  /.venv/
+  .venv/
   /.git/
   /config/
 

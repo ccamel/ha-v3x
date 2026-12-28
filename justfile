@@ -12,11 +12,12 @@ run: (_run "info")
 [group('Development')]
 run-debug: (_run "debug")
 
-# Python -m finds custom_components at the project root. Only the server needs
-# newer orjson: 3.11.9 can segfault freeing cached Fragments on Python 3.14.
+# --project selects the runtime lock without changing Python's import root.
+runtime := "env -u VIRTUAL_ENV -u UV_PROJECT_ENVIRONMENT uv run --locked --project runtime"
+
 _run $HA_LOG_LEVEL:
-    @if [[ ! -f config/configuration.yaml ]]; then uv run --locked python scripts/initialize.py; fi
-    uv run --locked --group runtime --with orjson==3.13.0 env -u UV_PYTHON python -m homeassistant --config config --verbose
+    @if [[ ! -f config/configuration.yaml ]]; then {{runtime}} python scripts/initialize.py; fi
+    {{runtime}} env -u UV_PYTHON python -m homeassistant --config config --verbose
 
 # Delete the local Home Assistant configuration, credentials and history.
 [group('Development')]
@@ -61,7 +62,7 @@ lint-editorconfig:
 # Lint repository Markdown files.
 [group('Linters')]
 lint-markdown:
-    markdownlint-cli2 '**/*.md' '#.direnv' '#.venv' '#config'
+    markdownlint-cli2 '**/*.md' '#.direnv' '#**/.venv' '#config'
 
 # Lint repository YAML files.
 [group('Linters')]

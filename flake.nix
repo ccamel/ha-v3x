@@ -57,8 +57,8 @@
             );
 
             shellHook = ''
-              export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
-              export VIRTUAL_ENV="$UV_PROJECT_ENVIRONMENT"
+              # Let uv resolve each project's own .venv.
+              export VIRTUAL_ENV="$PWD/.venv"
               # Keep Nix's uv ahead of Home Assistant's transitive uv dependency.
               export PATH="${pkgs.uv}/bin:$VIRTUAL_ENV/bin:$PATH"
             '';

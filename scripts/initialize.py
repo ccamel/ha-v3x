@@ -4,7 +4,10 @@
 import asyncio
 from pathlib import Path
 
-from homeassistant.components.http.config import async_get_and_load_store
+from homeassistant.components.http.config import (
+    async_get_and_load_store,
+    default_server_port,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.runner import create_event_loop
 
@@ -19,7 +22,12 @@ async def configure_http() -> None:
         # HTTP settings in YAML are a one-time migration. Without promotion
         # Home Assistant would revert to listening on all interfaces after 5 min.
         if not store.yaml_migration_done:
-            await store.async_migrate_yaml({"server_host": ["127.0.0.1", "::1"]})
+            await store.async_migrate_yaml(
+                {
+                    "server_host": ["127.0.0.1", "::1"],
+                    "server_port": default_server_port(),
+                }
+            )
             await store.async_promote_pending()
     finally:
         await hass.async_stop(force=True)
