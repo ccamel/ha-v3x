@@ -31,6 +31,18 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
+class V3xConnectionUpdateFailed(UpdateFailed):
+    """A profile update failed because the service could not be reached."""
+
+
+class V3xResponseUpdateFailed(UpdateFailed):
+    """A profile update returned invalid or unexpected data."""
+
+
+class V3xRateLimitUpdateFailed(UpdateFailed):
+    """A profile update was deferred by rate limiting."""
+
+
 class V3xCoordinator(DataUpdateCoordinator[Profile]):
     """Fetch one account and ensure its identity does not change."""
 
@@ -53,6 +65,11 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
             entry.data[CONF_URL],
             entry.data[CONF_API_KEY],
         )
+
+    @property
+    def rate_limit_active(self) -> bool:
+        """Return whether the server's retry deadline is still active."""
+        return self._retry_not_before > self.hass.loop.time()
 
     @callback
     @override
@@ -115,7 +132,7 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
         remaining = self._retry_not_before - self.hass.loop.time()
         if remaining > 0:
             message = "V3X API rate limit reached"
-            raise UpdateFailed(message, retry_after=remaining)
+            raise V3xRateLimitUpdateFailed(message, retry_after=remaining)
         self._retry_not_before = 0.0
         try:
             profile = await self._client.async_get_profile()
@@ -127,12 +144,17 @@ class V3xCoordinator(DataUpdateCoordinator[Profile]):
             self._retry_not_before = self.hass.loop.time() + err.retry_after
             self._pending_poll = None
             message = "V3X API rate limit reached"
-            raise UpdateFailed(message, retry_after=err.retry_after) from err
-        except V3xConnectionError, V3xResponseError:
+            raise V3xRateLimitUpdateFailed(
+                message, retry_after=err.retry_after
+            ) from err
+        except V3xConnectionError:
             # Home Assistant logs chained exceptions, including transport details.
             message = "Could not update V3X account"
-            raise UpdateFailed(message) from None
+            raise V3xConnectionUpdateFailed(message) from None
+        except V3xResponseError:
+            message = "Could not update V3X account"
+            raise V3xResponseUpdateFailed(message) from None
         if profile.id != self._entry.unique_id:
             message = "V3X API returned a different account"
-            raise UpdateFailed(message)
+            raise V3xResponseUpdateFailed(message)
         return profile

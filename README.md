@@ -101,6 +101,11 @@ This integration is designed around three principles:
 - **Privacy by design.** No telemetry, analytics or third-party
   data collection.
 
+You can download diagnostics from the integration's menu in Home Assistant.
+V3X diagnostics contain operational status, not account details, credentials,
+connection details or profile values. Review the downloaded file before
+sharing it: Home Assistant may include additional system information.
+
 ## Contributing
 
 Contributions are welcome.
