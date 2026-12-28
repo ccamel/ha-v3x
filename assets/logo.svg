@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>V3X</title>
+  <defs>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="120"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="102.4" fill="#0b0c0e"/>
+  <g transform="translate(45.117616 333.832802) scale(0.240595989 -0.240595989)">
+    <path d="M11 0 204 327 11 660H203L309 413H311L414 660H611L419 329L612 0H414L312 253H310L203 0Z" transform="translate(1137 0)" fill="#4d8dff" opacity="0.42" filter="url(#glow)"/>
+    <path d="M212 0 4 660H180L316 134H319L452 660H628L420 0Z" transform="translate(0 0)" fill="#eceef1"/>
+    <path d="M277 -14Q211 -14 161.0 -1.0Q111 12 77.0 37.5Q43 63 26.5 101.5Q10 140 12 192L164 215Q163 194 169.5 175.5Q176 157 191.0 143.0Q206 129 229.0 121.0Q252 113 284 113Q316 113 340.5 122.5Q365 132 378.5 151.0Q392 170 392 199Q392 240 366.5 265.0Q341 290 284.5 298.0Q228 306 136 296V391L328 523V527H45V661H521V534L307 384V379Q393 384 449.0 358.5Q505 333 532.5 287.5Q560 242 560 185Q560 125 528.5 80.5Q497 36 434.5 11.0Q372 -14 277 -14Z" transform="translate(602 0)" fill="#eceef1"/>
+    <path d="M11 0 204 327 11 660H203L309 413H311L414 660H611L419 329L612 0H414L312 253H310L203 0Z" transform="translate(1137 0)" fill="#4d8dff"/>
+  </g>
+</svg>
