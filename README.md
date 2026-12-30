@@ -84,8 +84,8 @@ in French only and require authentication.
 ### Generate an API key
 
 1. Sign in to your V3X account.
-2. Open "Réglages → Intégrations"
-   (Settings → Integrations).
+2. Open **Réglages → Intégrations** (Settings → Integrations)
+   at `/settings?tab=integrations`.
 3. Locate **Clés API à droits limités** (Restricted API keys).
 4. Create a dedicated API key with only the **Mon profil (lecture)**
    (My profile, read-only) permission enabled.
@@ -95,12 +95,22 @@ in French only and require authentication.
 No additional permissions are required. You can revoke the key
 at any time from your account settings.
 
+### Find the API base URL
+
+1. Sign in to your V3X account.
+2. Open the community Wiki.
+3. Navigate to **API de profil (lecture seule)** (`/wiki/api-profil`).
+4. Locate the example request to the `/api/me` endpoint.
+5. Copy the HTTPS base URL preceding `/api/me`.
+
+Always verify the API base URL against the documentation available
+within your authenticated account before providing your API key.
+
 ### Connect to Home Assistant
 
 1. Open **Settings → Devices & services → Add integration**.
 2. Search for **V3X**.
-3. Enter the API key and the HTTPS API base URL specified in
-   the "Profile API documentation"
+3. Enter the API key and the HTTPS API base URL obtained above.
 4. Submit the configuration.
 
 Repeat these steps to configure additional accounts.
