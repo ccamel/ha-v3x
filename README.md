@@ -14,8 +14,14 @@
 
 </div>
 
-A read-only integration that brings account activity into Home Assistant
-for dashboards, history and automations.
+V3X is a private, French-language BitTorrent tracker.
+
+This integration allows existing V3X members to monitor their
+personal account statistics through the service's dedicated
+read-only Profile API, directly within Home Assistant.
+
+While the service and its documentation are available exclusively
+in French, the integration supports both English and French.
 
 ## Features
 
@@ -67,14 +73,37 @@ below after restarting.
 
 ## Configuration
 
-1. Obtain an API key for your V3X account from your service. Keep it private.
-2. In Home Assistant, open **Settings → Devices & services → Add integration**
-   and select **V3X**.
-3. Enter your API key and the HTTPS base URL of your service, for example
-   `https://v3x.example/`. Use your service's actual address;
-   do not include credentials, a query string or a fragment. The integration
-   requests `/api/me` beneath this base URL to verify your account.
-4. Repeat for other accounts if needed. Each account can be added only once.
+### Prerequisites
+
+An existing V3X account with access to the
+Profile API is required.
+
+The service's interface and API documentation are available
+in French only and require authentication.
+
+### Generate an API key
+
+1. Sign in to your V3X account.
+2. Open "Réglages → Intégrations"
+   (Settings → Integrations).
+3. Locate **Clés API à droits limités** (Restricted API keys).
+4. Create a dedicated API key with only the **Mon profil (lecture)**
+   (My profile, read-only) permission enabled.
+5. Copy the generated key and store it securely. It is displayed
+   only once.
+
+No additional permissions are required. You can revoke the key
+at any time from your account settings.
+
+### Connect to Home Assistant
+
+1. Open **Settings → Devices & services → Add integration**.
+2. Search for **V3X**.
+3. Enter the API key and the HTTPS API base URL specified in
+   the "Profile API documentation"
+4. Submit the configuration.
+
+Repeat these steps to configure additional accounts.
 
 To change polling, open the account's **Configure** options and choose an
 interval from 5 to 1440 minutes. The default is 15 minutes. When the service
