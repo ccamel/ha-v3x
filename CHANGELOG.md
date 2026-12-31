@@ -3,9 +3,11 @@
 ## [0.1.1](https://github.com/ccamel/ha-v3x/compare/0.1.0...0.1.1) (2026-12-31)
 
 
-### Maintenance
+### Documentation
 
-* **repo:** prepare release 0.1.1 ([63e01bd](https://github.com/ccamel/ha-v3x/commit/63e01bd2dd5053ef8518a625b6f740b14f1f590a))
+- Clarify the supported service and account requirements.
+- Provide step-by-step instructions for generating a read-only API key.
+- Explain how to locate and verify the API base URL.
 
 ## 0.1.0 (2026-12-28)
 
