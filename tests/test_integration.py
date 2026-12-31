@@ -12,12 +12,12 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
-async def test_discovery_and_setup(hass: HomeAssistant) -> None:
+async def test_discovery_and_setup(hass: HomeAssistant, manifest_version: str) -> None:
     """Home Assistant discovers and loads V3X without network access."""
     integration = await async_get_integration(hass, "v3x")
 
     assert integration.domain == "v3x"  # noqa: S101
-    assert str(integration.version) == "0.1.0"  # noqa: S101
+    assert str(integration.version) == manifest_version  # noqa: S101
     assert integration.requirements  # noqa: S101
     for requirement in integration.requirements:
         assert is_installed(requirement)  # noqa: S101

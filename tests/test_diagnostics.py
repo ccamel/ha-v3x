@@ -42,6 +42,7 @@ def assert_payload(  # noqa: PLR0913
     data: dict[str, Any],
     entry: ConfigEntry[Any],
     *,
+    manifest_version: str,
     interval: int = 15,
     success: bool | None,
     profile: bool | None,
@@ -50,7 +51,7 @@ def assert_payload(  # noqa: PLR0913
 ) -> None:
     """Require the complete allowlist, values, and exact scalar types."""
     assert data == {  # noqa: S101
-        "integration_version": "0.1.0",
+        "integration_version": manifest_version,
         "polling_interval_minutes": interval,
         "entry_state": entry.state.value,
         "coordinator_update_success": success,
@@ -95,12 +96,19 @@ async def test_healthy_diagnostics_and_polling_option(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     aioclient_mock: AiohttpClientMocker,
+    manifest_version: str,
 ) -> None:
     """A healthy account exposes only the allowlist and configured interval."""
     entry = await setup_account(hass, aioclient_mock)
     data = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     assert_payload(
-        data, entry, success=True, profile=True, category=None, rate_limit=False
+        data,
+        entry,
+        manifest_version=manifest_version,
+        success=True,
+        profile=True,
+        category=None,
+        rate_limit=False,
     )
     assert aioclient_mock.call_count == 0  # noqa: S101
 
@@ -118,6 +126,7 @@ async def test_healthy_diagnostics_and_polling_option(
         data,
         entry,
         interval=30,
+        manifest_version=manifest_version,
         success=True,
         profile=True,
         category=None,
@@ -130,6 +139,7 @@ async def test_diagnostics_without_runtime_data(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     aioclient_mock: AiohttpClientMocker,
+    manifest_version: str,
 ) -> None:
     """An entry not yet set up reports unknown coordinator fields without fetching."""
     assert await async_setup_component(hass, DOMAIN, {})  # noqa: S101
@@ -146,6 +156,7 @@ async def test_diagnostics_without_runtime_data(
         data,
         entry,
         interval=30,
+        manifest_version=manifest_version,
         success=None,
         profile=None,
         category=None,
@@ -172,6 +183,7 @@ async def test_unavailable_diagnostics(  # noqa: PLR0913, PLR0917
     response: dict[str, Any],
     category: str,
     rate_limit: bool,  # noqa: FBT001
+    manifest_version: str,
 ) -> None:
     """A failed refresh preserves cached-profile status and never leaks error values."""
     entry = await setup_account(hass, aioclient_mock)
@@ -183,6 +195,7 @@ async def test_unavailable_diagnostics(  # noqa: PLR0913, PLR0917
     assert_payload(
         data,
         entry,
+        manifest_version=manifest_version,
         success=False,
         profile=True,
         category=category,
@@ -196,6 +209,7 @@ async def test_unavailable_diagnostics(  # noqa: PLR0913, PLR0917
         assert_payload(
             data,
             entry,
+            manifest_version=manifest_version,
             success=False,
             profile=True,
             category=category,
