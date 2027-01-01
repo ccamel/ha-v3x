@@ -44,7 +44,7 @@ check: lint check-format check-types check-nix check-brand test
 
 # Run all static linters without inspecting Git history.
 [group('Quality')]
-lint: lint-editorconfig lint-markdown lint-yaml lint-nix lint-actions lint-python
+lint: lint-editorconfig lint-markdown lint-yaml lint-json lint-nix lint-actions lint-python
 
 # Apply all supported formatters.
 [group('Quality')]
@@ -74,6 +74,11 @@ lint-markdown:
 [group('Linters')]
 lint-yaml:
     yamllint --strict .
+
+# Validate repository JSON files.
+[group('Linters')]
+lint-json:
+    git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.json' | while IFS= read -r -d '' file; do if [[ -f "$file" ]]; then python -c 'import json, sys; json.load(open(sys.argv[1]), parse_constant=lambda value: sys.exit(f"{sys.argv[1]}: invalid JSON constant {value}"))' "$file"; fi; done
 
 # Check Nix expressions for errors and unused declarations.
 [group('Linters')]
