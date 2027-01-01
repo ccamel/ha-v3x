@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:best-practices"],
+  "extends": ["config:best-practices", ":semanticCommitTypeAll(build)"],
   "timezone": "Europe/Paris",
   "schedule": ["* 0-5 * * 1"],
   "minimumReleaseAge": "3 days",
@@ -14,8 +14,8 @@
     "enabled": true
   },
   "automerge": false,
-  "semanticCommits": "disabled",
-  "commitMessagePrefix": "build(deps):",
+  "semanticCommits": "enabled",
+  "semanticCommitScope": "deps",
   "nix": {
     "enabled": true
   },
