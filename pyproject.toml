@@ -9,10 +9,10 @@ dependencies = []
 dev = [
     { include-group = "lint" },
     # The test plugin pins Home Assistant and the pytest infrastructure together.
-    "homeassistant==2026.10.4",
-    "pydantic==2.13.5",
+    "homeassistant==2026.12.4",
+    "pydantic==2.14.4",
     "pytest-homeassistant-custom-component==0.13.375",
-    "pytest==9.0.3",
+    "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "mypy==2.5.0",
 ]
