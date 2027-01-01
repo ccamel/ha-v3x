@@ -33,4 +33,4 @@ jobs:
           persist-credentials: false
       - uses: >-
           DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa
-      - run: nix develop --no-update-lock-file --command just test
+      - run: nix develop --no-update-lock-file --command just coverage

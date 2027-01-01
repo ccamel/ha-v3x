@@ -11,9 +11,7 @@ import aiohttp
 import pytest
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pydantic import ValidationError
-from pytest_homeassistant_custom_component.test_util.aiohttp import (
-    AiohttpClientMockResponse,
-)
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMockResponse
 
 from custom_components.v3x.api import (
     Profile,
@@ -29,9 +27,7 @@ from . import PROFILE
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.test_util.aiohttp import (
-        AiohttpClientMocker,
-    )
+    from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 BASE_URL = "https://v3x.example"
 PROFILE_URL = f"{BASE_URL}/api/me"

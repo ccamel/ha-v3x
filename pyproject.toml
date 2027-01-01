@@ -3,26 +3,42 @@ name = "ha-v3x"
 version = "0.1.1"
 description = "Read-only V3X account observability for Home Assistant"
 requires-python = ">=3.14.2,<3.15"
-dependencies = []
+dependencies = [
+    "homeassistant==2026.12.4",
+    # Match the custom integration's manifest.
+    "pydantic>=2.13.5,<3",
+]
 
 [dependency-groups]
-dev = [
-    { include-group = "lint" },
-    # The test plugin pins Home Assistant and the pytest infrastructure together.
-    "homeassistant",
-    "pydantic>=2.13.5,<3",
-    "pytest-homeassistant-custom-component==0.13.375",
-    "pytest",
-    "pytest-cov",
-    "mypy==2.5.0",
-]
+test = ["pytest-homeassistant==2026.12.4", "pytest-cov"]
+typing = ["mypy==2.5.0"]
 lint = ["ruff==0.17.8"]
+runtime = [
+    "colorlog==6.10.1",
+    # Core declares these in its integration manifests, not in wheel metadata.
+    "aiohasupervisor==0.11.0",
+    "gazetteer-matcher==1.1.0",
+    "gTTS==2.5.4",
+    "ha-ffmpeg==3.2.2",
+    "hassil==3.13.1",
+    "home-assistant-frontend==20261125.7",
+    "home-assistant-intents==2026.12.1",
+    "infrared-protocols==10.9.0",
+    "mutagen==1.48.1",
+    "PyMetno==0.14.0",
+    "pymicro-vad==1.0.1",
+    "pyotp==2.10.0",
+    "PyQRCode==1.2.1",
+    "pyspeex-noise==1.0.2",
+    "PyTurboJPEG==1.8.3",
+    "radios==2.0.1",
+    "rf-protocols==4.3.0",
+]
 
 [tool.uv]
 package = false
 python-downloads = "never"
-# Match HA's Bluetooth manifest: newer habluetooth removes APIs used by test fixtures.
-constraint-dependencies = ["habluetooth==7.1.2"]
+default-groups = "all"
 environments = [
     "sys_platform == 'darwin' and platform_machine == 'arm64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
@@ -66,9 +82,9 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--strict-config --strict-markers --disable-socket --allow-unix-socket"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx --strict-config --strict-markers --disable-socket --allow-unix-socket"
 asyncio_mode = "auto"
-asyncio_debug = true
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]

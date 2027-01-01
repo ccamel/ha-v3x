@@ -2,7 +2,6 @@
 
 from typing import TYPE_CHECKING
 
-import pytest
 from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_setup_component
 from homeassistant.util.package import is_installed
@@ -11,7 +10,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 
-@pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
 async def test_discovery_and_setup(hass: HomeAssistant, manifest_version: str) -> None:
     """Home Assistant discovers and loads V3X without network access."""
     integration = await async_get_integration(hass, "v3x")

@@ -7,8 +7,8 @@ import aiohttp
 import pytest
 from homeassistant.const import CONF_API_KEY, CONF_URL
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.components.diagnostics import (
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
 
@@ -24,12 +24,8 @@ from .test_feature import (
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.test_util.aiohttp import (
-        AiohttpClientMocker,
-    )
-    from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
-
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
+    from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
+    from pytest_homeassistant.typing import ClientSessionGenerator
 
 API_KEY = "synthetic-api-key-secret-91273"
 USERNAME = "synthetic-username-secret-91273"

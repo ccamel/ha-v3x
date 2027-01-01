@@ -5,8 +5,6 @@ from pathlib import Path
 
 import pytest
 
-import custom_components
-
 
 @pytest.fixture
 def manifest_version() -> str:
@@ -18,10 +16,6 @@ def manifest_version() -> str:
 
 
 @pytest.fixture
-def integration_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Point Home Assistant's custom component loader at this repository."""
-    monkeypatch.setattr(
-        custom_components,
-        "__path__",
-        [str(Path(__file__).resolve().parents[1] / "custom_components")],
-    )
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Give each test instance a writable, isolated configuration directory."""
+    return hass_tmp_config_dir

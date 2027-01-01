@@ -22,10 +22,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.icon import async_get_icons
 from homeassistant.helpers.translation import async_translate_state
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import (
-    async_capture_events,
-    async_fire_time_changed,
-)
+from pytest_homeassistant.common import async_capture_events, async_fire_time_changed
 
 from . import PROFILE
 
@@ -36,9 +33,7 @@ if TYPE_CHECKING:
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.test_util.aiohttp import (
-        AiohttpClientMocker,
-    )
+    from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 BASE_URL = "https://v3x.example"
 PROFILE_URL = f"{BASE_URL}/api/me"
@@ -76,8 +71,6 @@ HEALTH_KEYS = (
     "hit_and_run_exempt",
 )
 EXPIRATION_KEYS = ("freeleech_until", "global_freeleech_until")
-
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
 
 
 async def create_account(

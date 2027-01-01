@@ -38,6 +38,23 @@ Never disclose API keys, credentials or personal account information.
 You're responsible for the code you submit, regardless of how
 it was produced.
 
+## Local development
+
+Enter the Nix dev shell with `nix develop` or use `direnv allow`. Run
+`uv sync --locked` to populate `.venv` with the development tools, test
+dependencies and local Home Assistant runtime from the shared lockfile.
+The `just` recipes also install dependencies from that lockfile. Test
+recipes remove packages outside the lockfile so stale pytest plugins
+cannot load.
+
+Use `just check` for the local quality checks and `just run` to open Home
+Assistant at <http://localhost:8123>. The instance discovers V3X from the
+checkout and keeps its state in `config/`.
+
+When updating Home Assistant, update `pytest-homeassistant` to the same
+release and check the `runtime` pins against Core's integration manifests
+before regenerating the lockfile.
+
 ## License
 
 By contributing, you agree that your contributions will be

@@ -18,12 +18,12 @@ run: (_run "info")
 [group('Development')]
 run-debug: (_run "debug")
 
-# --project selects the runtime lock without changing Python's import root.
-runtime := "env -u VIRTUAL_ENV -u UV_PROJECT_ENVIRONMENT uv run --locked --project runtime"
+# Run as a module so Home Assistant discovers custom_components at the repository root.
+runtime := "uv run --locked --no-default-groups --group runtime"
 
 _run $HA_LOG_LEVEL:
     @if [[ ! -f config/configuration.yaml ]]; then {{runtime}} python scripts/initialize.py; fi
-    {{runtime}} env -u UV_PYTHON python -m homeassistant --config config --verbose
+    {{runtime}} python -m homeassistant --config config --verbose
 
 # Delete the local Home Assistant configuration, credentials and history.
 [group('Development')]
@@ -50,15 +50,17 @@ lint: lint-editorconfig lint-markdown lint-yaml lint-json lint-nix lint-actions 
 [group('Quality')]
 format: format-python format-nix format-markdown format-yaml
 
+# Exact sync prevents obsolete pytest plugins from auto-loading.
+_pytest *args:
+    uv run --locked --exact pytest {{args}}
+
 # Run the Python test suite.
 [group('Quality')]
-test:
-    uv run --locked pytest
+test: _pytest
 
 # Run the Python test suite with coverage reporting.
 [group('Quality')]
-coverage:
-    uv run --locked pytest --cov --cov-report=term-missing
+coverage: (_pytest "--cov" "--cov-report=term-missing")
 
 # Check tracked and unignored files against EditorConfig.
 [group('Linters')]
@@ -94,17 +96,17 @@ lint-actions:
 # Lint Python files with Ruff.
 [group('Linters')]
 lint-python:
-    uv run --locked ruff check .
+    uv run --locked --only-group lint ruff check .
 
 # Check Python types with mypy.
 [group('Checks')]
 check-types:
-    uv run --locked mypy custom_components
+    uv run --locked --no-default-groups --group typing mypy custom_components
 
 # Check formatting without modifying files.
 [group('Checks')]
 check-format:
-    uv run --locked ruff format --check .
+    uv run --locked --only-group lint ruff format --check .
     git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.nix' | xargs -0 nixfmt --check
     git ls-files -z --cached --others --exclude-standard --deduplicate -- '*.md' '*.yaml' '*.yml' | while IFS= read -r -d '' file; do if [[ -f "$file" ]]; then printf '%s\0' "$file"; fi; done | xargs -0 prettier --check --
 
@@ -143,7 +145,7 @@ lint-commits from to:
 # Format Python files with Ruff.
 [group('Formatters')]
 format-python:
-    uv run --locked ruff format .
+    uv run --locked --only-group lint ruff format .
 
 # Format all Nix files.
 [group('Formatters')]

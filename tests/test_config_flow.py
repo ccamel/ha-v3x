@@ -12,18 +12,14 @@ from homeassistant.const import CONF_API_KEY, CONF_URL, STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from . import PROFILE
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.test_util.aiohttp import (
-        AiohttpClientMocker,
-    )
-
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "integration_path")
+    from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 DOMAIN = "v3x"
 BASE_URL = "https://v3x.example:8443/service/"
