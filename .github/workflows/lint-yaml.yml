@@ -3,8 +3,18 @@ name: Lint / YAML
 on:
   push:
     branches: [main]
+    paths: &paths
+      - "**/*.yaml"
+      - "**/*.yml"
+      - .yamllint
+      - .gitignore
+      - justfile
+      - flake.nix
+      - flake.lock
+      - .github/workflows/lint-yaml.yml
   pull_request:
     branches: [main]
+    paths: *paths
 
 permissions:
   contents: read

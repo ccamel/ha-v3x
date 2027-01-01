@@ -3,8 +3,15 @@ name: Lint / GitHub Actions
 on:
   push:
     branches: [main]
+    paths: &paths
+      - .github/workflows/**
+      - .github/actions/**
+      - justfile
+      - flake.nix
+      - flake.lock
   pull_request:
     branches: [main]
+    paths: *paths
 
 permissions:
   contents: read

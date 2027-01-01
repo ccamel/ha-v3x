@@ -3,8 +3,23 @@ name: Lint / Format
 on:
   push:
     branches: [main]
+    paths: &paths
+      - "**/*.py"
+      - "**/*.nix"
+      - "**/*.md"
+      - "**/*.yaml"
+      - "**/*.yml"
+      - pyproject.toml
+      - uv.lock
+      - .prettierignore
+      - .gitignore
+      - justfile
+      - flake.nix
+      - flake.lock
+      - .github/workflows/lint-format.yml
   pull_request:
     branches: [main]
+    paths: *paths
 
 permissions:
   contents: read

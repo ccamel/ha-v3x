@@ -3,8 +3,22 @@ name: Lint / Markdown
 on:
   push:
     branches: [main]
+    paths: &paths
+      - "**/*.md"
+      - .markdownlint.yaml
+      - .markdownlint.yml
+      - .markdownlint.json
+      - .markdownlint-cli2.jsonc
+      - .markdownlint-cli2.yaml
+      - .markdownlint-cli2.mjs
+      - .gitignore
+      - justfile
+      - flake.nix
+      - flake.lock
+      - .github/workflows/lint-markdown.yml
   pull_request:
     branches: [main]
+    paths: *paths
 
 permissions:
   contents: read

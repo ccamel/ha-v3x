@@ -3,8 +3,16 @@ name: Check / Brand
 on:
   push:
     branches: [main]
+    paths: &paths
+      - assets/logo.svg
+      - custom_components/v3x/brand/**
+      - justfile
+      - flake.nix
+      - flake.lock
+      - .github/workflows/check-brand.yml
   pull_request:
     branches: [main]
+    paths: *paths
 
 permissions:
   contents: read

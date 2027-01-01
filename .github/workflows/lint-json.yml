@@ -3,8 +3,16 @@ name: Lint / JSON
 on:
   push:
     branches: [main]
+    paths: &paths
+      - "**/*.json"
+      - .gitignore
+      - justfile
+      - flake.nix
+      - flake.lock
+      - .github/workflows/lint-json.yml
   pull_request:
     branches: [main]
+    paths: *paths
 
 permissions:
   contents: read

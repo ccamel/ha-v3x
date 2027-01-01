@@ -3,8 +3,15 @@ name: Lint / Nix
 on:
   push:
     branches: [main]
+    paths: &paths
+      - "**/*.nix"
+      - .gitignore
+      - justfile
+      - flake.lock
+      - .github/workflows/lint-nix.yml
   pull_request:
     branches: [main]
+    paths: *paths
 
 permissions:
   contents: read
