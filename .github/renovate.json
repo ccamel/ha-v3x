@@ -25,32 +25,34 @@
   },
   "packageRules": [
     {
-      "description": "Home Assistant runtime manifests govern these dependencies",
+      "description": "Use releases of the official test package to select matching Home Assistant versions",
       "matchManagers": ["pep621"],
-      "matchFileNames": ["runtime/pyproject.toml"],
-      "matchPackageNames": ["!/^(homeassistant|colorlog)$/"],
+      "matchDepTypes": ["project.dependencies"],
+      "matchDepNames": ["homeassistant"],
+      "overridePackageName": "pytest-homeassistant"
+    },
+    {
+      "description": "Update Home Assistant and its test package together",
+      "matchManagers": ["pep621"],
+      "matchDepNames": ["homeassistant", "pytest-homeassistant"],
+      "matchDepTypes": ["project.dependencies", "dependency-groups"],
+      "groupName": "home assistant",
+      "minimumGroupSize": 2,
+      "prBodyNotes": ["Check the runtime pins against the target Home Assistant release's integration manifests before merging."]
+    },
+    {
+      "description": "Maintain runtime manifest pins with Core, not independently",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["dependency-groups"],
+      "matchJsonata": ["managerData.depGroup = 'runtime' and depName != 'colorlog'"],
       "enabled": false
     },
     {
-      "description": "Review runtime manifest pins and constraints when updating Home Assistant",
+      "description": "Maintain the Pydantic range with the V3X manifest",
       "matchManagers": ["pep621"],
-      "matchFileNames": ["runtime/pyproject.toml"],
-      "matchPackageNames": ["homeassistant"],
-      "prBodyNotes": ["Check runtime pins and uv constraints against the target Home Assistant release and its integration manifests before merging."]
-    },
-    {
-      "description": "The test plugin governs these dependency versions",
-      "matchManagers": ["pep621"],
-      "matchFileNames": ["pyproject.toml"],
-      "matchPackageNames": ["homeassistant", "pydantic", "pytest", "pytest-cov"],
+      "matchDepTypes": ["project.dependencies"],
+      "matchPackageNames": ["pydantic"],
       "enabled": false
-    },
-    {
-      "description": "Review the Bluetooth constraint when updating the test plugin",
-      "matchManagers": ["pep621"],
-      "matchFileNames": ["pyproject.toml"],
-      "matchPackageNames": ["pytest-homeassistant-custom-component"],
-      "prBodyNotes": ["Check the Home Assistant Bluetooth constraint against the test plugin's Home Assistant version before merging."]
     },
     {
       "description": "Group Python development tooling, with majors separate",
