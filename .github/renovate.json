@@ -25,21 +25,32 @@
   },
   "packageRules": [
     {
-      "description": "Maintain the interactive runtime independently of tests",
+      "description": "Home Assistant runtime manifests govern these dependencies",
       "matchManagers": ["pep621"],
       "matchFileNames": ["runtime/pyproject.toml"],
-      "groupName": "home assistant runtime",
-      "separateMajorMinor": false,
+      "matchPackageNames": ["!/^(homeassistant|colorlog)$/"],
+      "enabled": false
+    },
+    {
+      "description": "Review runtime manifest pins and constraints when updating Home Assistant",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["runtime/pyproject.toml"],
+      "matchPackageNames": ["homeassistant"],
       "prBodyNotes": ["Check runtime pins and uv constraints against the target Home Assistant release and its integration manifests before merging."]
     },
     {
-      "description": "Keep the test plugin and its Home Assistant dependencies together",
+      "description": "The test plugin governs these dependency versions",
       "matchManagers": ["pep621"],
-      "matchFileNames": ["/^(?:pyproject\\.toml|uv\\.lock)$/"],
-      "matchPackageNames": ["homeassistant", "pytest-homeassistant-custom-component", "pydantic", "pytest", "pytest-cov"],
-      "groupName": "home assistant testing",
-      "separateMajorMinor": false,
-      "prBodyNotes": ["Check the test plugin's exact requirements and the Home Assistant Bluetooth constraint before merging."]
+      "matchFileNames": ["pyproject.toml"],
+      "matchPackageNames": ["homeassistant", "pydantic", "pytest", "pytest-cov"],
+      "enabled": false
+    },
+    {
+      "description": "Review the Bluetooth constraint when updating the test plugin",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["pyproject.toml"],
+      "matchPackageNames": ["pytest-homeassistant-custom-component"],
+      "prBodyNotes": ["Check the Home Assistant Bluetooth constraint against the test plugin's Home Assistant version before merging."]
     },
     {
       "description": "Group Python development tooling, with majors separate",

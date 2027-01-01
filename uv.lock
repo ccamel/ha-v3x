@@ -714,11 +714,11 @@ lint = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "homeassistant", specifier = "==2026.10.4" },
+    { name = "homeassistant" },
     { name = "mypy", specifier = "==2.5.0" },
-    { name = "pydantic", specifier = "==2.13.5" },
-    { name = "pytest", specifier = "==9.0.3" },
-    { name = "pytest-cov", specifier = "==7.1.0" },
+    { name = "pydantic", specifier = ">=2.13.5,<3" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
     { name = "pytest-homeassistant-custom-component", specifier = "==0.13.375" },
     { name = "ruff", specifier = "==0.17.8" },
 ]
